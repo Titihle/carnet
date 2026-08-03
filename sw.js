@@ -1,16 +1,1 @@
-<!doctype html>
-<html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#1C1917" />
-    <meta name="description" content="Carnet d'entraînement — suivi de séances, charges et progression." />
-    <link rel="apple-touch-icon" href="./icons/icon-180.png" />
-    <title>Carnet d'entraînement</title>
-    <script type="module" crossorigin src="./assets/index-Bg5quCSk.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-oqv5U9h7.css">
-  <link rel="manifest" href="./manifest.webmanifest"></head>
-  <body>
-    <div id="root"></div>
-  </body>
-</html>
+if(!self.define){let e,n={};const i=(i,s)=>(i=new URL(i+".js",s).href,n[i]||new Promise(n=>{if("document"in self){const e=document.createElement("script");e.src=i,e.onload=n,document.head.appendChild(e)}else e=i,importScripts(i),n()}).then(()=>{let e=n[i];if(!e)throw new Error(`Module ${i} didn’t register its module`);return e}));self.define=(s,o)=>{const t=e||("document"in self?document.currentScript.src:"")||location.href;if(n[t])return;let r={};const c=e=>i(e,t),l={module:{uri:t},exports:r,require:c};n[t]=Promise.all(s.map(e=>l[e]||c(e))).then(e=>(o(...e),r))}}define(["./workbox-fed2bdfe"],function(e){"use strict";self.skipWaiting(),e.clientsClaim(),e.precacheAndRoute([{url:"index.html",revision:null},{url:"index-oqv5U9h7.css",revision:null},{url:"index-DQkpP7w8.js",revision:null},{url:"icon-192.png",revision:"8976d1e278232c5d7c4172dbfc80792d"},{url:"icon-512.png",revision:"22f8c69229e0bdbc27d116391f425815"},{url:"manifest.webmanifest",revision:"99253da1c90fb2f53d0fc61ad496f949"}],{}),e.cleanupOutdatedCaches(),e.registerRoute(new e.NavigationRoute(e.createHandlerBoundToURL("index.html"))),e.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i,new e.StaleWhileRevalidate({cacheName:"gfonts-css",plugins:[]}),"GET"),e.registerRoute(/^https:\/\/fonts\.gstatic\.com\/.*/i,new e.CacheFirst({cacheName:"gfonts-files",plugins:[new e.ExpirationPlugin({maxEntries:30,maxAgeSeconds:31536e3})]}),"GET")});
