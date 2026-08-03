@@ -295,12 +295,14 @@ export default function App() {
       comment: "",
       exercises: session.exercises.map((ex) => {
         const prev = lastSetsFor(ex.name);
+        // Autant de lignes que prévu au programme — ou que la dernière fois si tu en avais ajouté
+        const n = Math.max(ex.sets, prev?.length || 0);
         return {
           ...ex,
           comment: "",
-          setLogs: Array.from({ length: ex.sets }, (_, i) => {
+          setLogs: Array.from({ length: n }, (_, i) => {
             const p = prev ? (prev[i] || prev[prev.length - 1]) : null;
-            return { kg: p?.kg || "", reps: p?.reps || "", done: false };
+            return { kg: p?.kg || "", reps: p?.reps || "", done: false, extra: i >= ex.sets };
           }),
         };
       }),
@@ -420,11 +422,20 @@ function ProgramsTab({ programs, logs, view, setView, savePrograms, saveLogs, re
     const program = programs.find((p) => p.id === view.programId);
     if (program)
       return <SessionsScreen program={program} logs={logs} back={() => setView({ name: "list" })}
-        requestStart={requestStart} setConfirm={setConfirm}
+        onOpenSession={(i) => setView({ name: "preview", programId: program.id, sessionIdx: i })}
+        setConfirm={setConfirm}
         onDeleteSessions={(idxs) => {
           const kept = program.sessions.filter((_, i) => !idxs.includes(i));
           savePrograms(programs.map((p) => (p.id === program.id ? { ...p, sessions: kept } : p)));
         }} />;
+  }
+  if (view.name === "preview") {
+    const program = programs.find((p) => p.id === view.programId);
+    const session = program?.sessions[view.sessionIdx];
+    if (session)
+      return <SessionPreview program={program} session={session} sessionIdx={view.sessionIdx} logs={logs}
+        back={() => setView({ name: "sessions", programId: program.id })}
+        onStart={() => { requestStart(program, session, view.sessionIdx); setView({ name: "sessions", programId: program.id }); }} />;
   }
   return (
     <div className="px-4 pt-6">
@@ -856,7 +867,7 @@ function SettingsScreen({ programs, logs, savePrograms, saveLogs, settings, save
 }
 
 /* ---------- Séances d'un programme ---------- */
-function SessionsScreen({ program, logs, back, requestStart, onDeleteSessions, setConfirm }) {
+function SessionsScreen({ program, logs, back, onOpenSession, onDeleteSessions, setConfirm }) {
   const [showObj, setShowObj] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState([]);
@@ -921,7 +932,7 @@ function SessionsScreen({ program, logs, back, requestStart, onDeleteSessions, s
             const last = done[0];
             const checked = sel.includes(i);
             return (
-              <button key={i} onClick={() => (selecting ? toggle(i) : requestStart(program, s, i))}
+              <button key={i} onClick={() => (selecting ? toggle(i) : onOpenSession(i))}
                 className={`flex w-full items-center gap-3 rounded-xl border bg-white p-4 text-left ${checked ? "border-red-400 bg-red-50" : "border-stone-200"}`}>
                 {selecting ? (
                   <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 ${checked ? "border-red-600 bg-red-600 text-white" : "border-stone-300"}`}>
@@ -950,6 +961,83 @@ function SessionsScreen({ program, logs, back, requestStart, onDeleteSessions, s
         <ActionBar count={sel.length} onDelete={askDelete}
           onAll={() => setSel(program.sessions.map((_, i) => i))} onNone={() => setSel([])} />
       )}
+    </div>
+  );
+}
+
+/* ---------- Aperçu d'une séance avant de la démarrer ---------- */
+function SessionPreview({ program, session, sessionIdx, logs, back, onStart }) {
+  const done = logs.filter(
+    (l) => l.programId === program.id && l.sessionName.toLowerCase() === session.name.toLowerCase()
+  );
+  const last = done[0];
+  const totalSets = session.exercises.reduce((a, e) => a + e.sets, 0);
+
+  return (
+    <div className="px-4 pb-24 pt-6">
+      <button onClick={back} className="flex items-center gap-1 text-sm font-semibold text-stone-500">
+        <ArrowLeft size={16} /> {program.name}
+      </button>
+
+      <Eyebrow className="mt-2">Séance {sessionIdx + 1}</Eyebrow>
+      <h1 className="font-disp text-2xl font-bold uppercase leading-tight">{session.name}</h1>
+      <div className="font-num mt-1 text-sm text-stone-500">
+        {session.exercises.length} exercices · {totalSets} séries
+      </div>
+
+      {last && (
+        <div className="mt-3 rounded-xl border-l-4 border-emerald-500 bg-white p-3">
+          <div className="text-sm text-stone-700">
+            Déjà réalisée {done.length}× — la dernière le {fmtDate(last.startedAt)} en {fmtDur(last.durationSec)}.
+          </div>
+          {last.comment && <div className="mt-1 text-xs italic text-stone-500">« {last.comment} »</div>}
+        </div>
+      )}
+
+      <div className="mt-4 space-y-2">
+        {session.exercises.map((ex, i) => {
+          const prev = lastTime(logs, ex.name);
+          return (
+            <div key={i} className="rounded-xl border border-stone-200 bg-white p-4">
+              <div className="flex items-start gap-3">
+                <div className="font-num flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-xs font-semibold text-stone-500">
+                  {String(i + 1).padStart(2, "0")}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold leading-tight">{ex.name}</div>
+                  <div className="font-num mt-0.5 text-xs text-stone-500">
+                    {ex.reps} × {ex.sets}
+                    {ex.load && ex.load !== "—" ? ` · ${ex.load}` : ""}
+                    {ex.rest && ex.rest !== "—" ? ` · repos ${ex.rest}` : ""}
+                  </div>
+                  {ex.notes && <p className="mt-1.5 text-sm text-stone-600">{ex.notes}</p>}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                    {ex.video && (
+                      <a href={ex.video} target="_blank" rel="noreferrer"
+                        className="flex items-center gap-1 text-sm font-semibold text-blue-700">
+                        <ExternalLink size={14} /> Voir la démo
+                      </a>
+                    )}
+                    {prev && (
+                      <span className="font-num text-xs text-stone-500">
+                        Dernière fois ({fmtDateShort(prev.date)}) : {prev.txt}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Bouton de démarrage, toujours accessible */}
+      <div className="fixed bottom-16 left-1/2 w-full max-w-md -translate-x-1/2 px-3 pb-2">
+        <button onClick={onStart}
+          className="font-disp flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 py-4 text-lg font-bold uppercase tracking-wide text-white shadow-lg">
+          <Play size={20} /> Démarrer la séance
+        </button>
+      </div>
     </div>
   );
 }
@@ -1077,6 +1165,17 @@ function WorkoutTab({ active, logs, saveActive, finishWorkout, goPrograms, setCo
             logs={logs} toggleSet={(si) => toggleSet(i, si)}
             setField={(si, f, v) => update((w) => { w.exercises[i].setLogs[si][f] = v; return w; })}
             setComment={(v) => update((w) => { w.exercises[i].comment = v; return w; })}
+            addSet={() => update((w) => {
+              const s = w.exercises[i].setLogs;
+              const last = s[s.length - 1];
+              s.push({ kg: last?.kg || "", reps: last?.reps || "", done: false, extra: true });
+              return w;
+            })}
+            removeLastSet={() => update((w) => {
+              const s = w.exercises[i].setLogs;
+              if (s.length > w.exercises[i].sets) s.pop();
+              return w;
+            })}
           />
         ))}
         <button
@@ -1134,11 +1233,12 @@ function lastTime(logs, exName) {
   return null;
 }
 
-function ExerciseCard({ ex, idx, total, open, setOpen, logs, toggleSet, setField, setComment }) {
+function ExerciseCard({ ex, idx, total, open, setOpen, logs, toggleSet, setField, setComment, addSet, removeLastSet }) {
   const [showComment, setShowComment] = useState(!!ex.comment);
   const last = useMemo(() => lastTime(logs, ex.name), [logs, ex.name]);
   const doneCount = ex.setLogs.filter((s) => s.done).length;
   const allDone = doneCount === ex.setLogs.length;
+  const nbExtra = Math.max(0, ex.setLogs.length - ex.sets);
 
   return (
     <div className={`overflow-hidden rounded-xl border bg-white ${allDone ? "border-emerald-300" : "border-stone-200"}`}>
@@ -1177,7 +1277,9 @@ function ExerciseCard({ ex, idx, total, open, setOpen, logs, toggleSet, setField
           <div className="mt-3 space-y-2">
             {ex.setLogs.map((s, si) => (
               <div key={si} className="flex items-center gap-2">
-                <span className="font-num w-6 shrink-0 text-center text-xs text-stone-400">{si + 1}</span>
+                <span className={`font-num w-6 shrink-0 text-center text-xs ${si >= ex.sets ? "font-semibold text-blue-700" : "text-stone-400"}`}>
+                  {si + 1}
+                </span>
                 <input
                   value={s.kg}
                   onChange={(e) => setField(si, "kg", e.target.value)}
@@ -1199,6 +1301,23 @@ function ExerciseCard({ ex, idx, total, open, setOpen, logs, toggleSet, setField
                 </button>
               </div>
             ))}
+          </div>
+
+          {/* Séries supplémentaires (au-delà du programme) */}
+          <div className="mt-2 flex items-center gap-2">
+            <button onClick={addSet}
+              className="font-disp flex items-center gap-1.5 rounded-lg border-2 border-blue-700 px-3 py-2 text-xs font-bold uppercase text-blue-700">
+              <Plus size={15} strokeWidth={3} /> Ajouter une série
+            </button>
+            {nbExtra > 0 && (
+              <button onClick={removeLastSet}
+                className="font-disp flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold uppercase text-stone-400">
+                <Minus size={15} strokeWidth={3} /> Retirer
+              </button>
+            )}
+            {nbExtra > 0 && (
+              <span className="font-num ml-auto text-xs text-blue-700">+{nbExtra} hors programme</span>
+            )}
           </div>
 
           {/* Commentaire d'exercice */}

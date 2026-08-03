@@ -1,1 +1,16 @@
-if(!self.define){let e,s={};const n=(n,i)=>(n=new URL(n+".js",i).href,s[n]||new Promise(s=>{if("document"in self){const e=document.createElement("script");e.src=n,e.onload=s,document.head.appendChild(e)}else e=n,importScripts(n),s()}).then(()=>{let e=s[n];if(!e)throw new Error(`Module ${n} didn’t register its module`);return e}));self.define=(i,o)=>{const t=e||("document"in self?document.currentScript.src:"")||location.href;if(s[t])return;let c={};const r=e=>n(e,t),l={module:{uri:t},exports:c,require:r};s[t]=Promise.all(i.map(e=>l[e]||r(e))).then(e=>(o(...e),c))}}define(["./workbox-fed2bdfe"],function(e){"use strict";self.skipWaiting(),e.clientsClaim(),e.precacheAndRoute([{url:"index.html",revision:"efb7bca914232e472e8ac15e41d0e027"},{url:"assets/workbox-window.prod.es5-Bd17z0YL.js",revision:null},{url:"assets/index-DJCdP-cS.js",revision:null},{url:"assets/index-CrVQ_Lv1.css",revision:null},{url:"icons/icon-192.png",revision:"8976d1e278232c5d7c4172dbfc80792d"},{url:"icons/icon-512.png",revision:"22f8c69229e0bdbc27d116391f425815"},{url:"manifest.webmanifest",revision:"070480f899cfc5b832492dfd5c5314fb"}],{}),e.cleanupOutdatedCaches(),e.registerRoute(new e.NavigationRoute(e.createHandlerBoundToURL("index.html"))),e.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i,new e.StaleWhileRevalidate({cacheName:"gfonts-css",plugins:[]}),"GET"),e.registerRoute(/^https:\/\/fonts\.gstatic\.com\/.*/i,new e.CacheFirst({cacheName:"gfonts-files",plugins:[new e.ExpirationPlugin({maxEntries:30,maxAgeSeconds:31536e3})]}),"GET")});
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1C1917" />
+    <meta name="description" content="Carnet d'entraînement — suivi de séances, charges et progression." />
+    <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+    <title>Carnet d'entraînement</title>
+    <script type="module" crossorigin src="./assets/index-Bg5quCSk.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-oqv5U9h7.css">
+  <link rel="manifest" href="./manifest.webmanifest"></head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
