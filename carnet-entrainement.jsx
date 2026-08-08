@@ -435,7 +435,28 @@ function ProgramsTab({ programs, logs, view, setView, savePrograms, saveLogs, re
     if (session)
       return <SessionPreview program={program} session={session} sessionIdx={view.sessionIdx} logs={logs}
         back={() => setView({ name: "sessions", programId: program.id })}
+        onEdit={() => setView({ name: "editSession", programId: program.id, sessionIdx: view.sessionIdx })}
         onStart={() => { requestStart(program, session, view.sessionIdx); setView({ name: "sessions", programId: program.id }); }} />;
+  }
+  if (view.name === "editSession") {
+    const program = programs.find((p) => p.id === view.programId);
+    const session = program?.sessions[view.sessionIdx];
+    if (session)
+      return <SessionEditor program={program} session={session} sessionIdx={view.sessionIdx} setConfirm={setConfirm}
+        back={() => setView({ name: "preview", programId: program.id, sessionIdx: view.sessionIdx })}
+        onSave={(newSession) => {
+          const sessions = program.sessions.map((s, i) => (i === view.sessionIdx ? newSession : s));
+          savePrograms(programs.map((p) => (p.id === program.id ? { ...p, sessions } : p)));
+          // La séance renommée reste rattachée à son historique
+          if (newSession.name !== session.name) {
+            saveLogs(logs.map((l) =>
+              l.programId === program.id && l.sessionName === session.name
+                ? { ...l, sessionName: newSession.name }
+                : l
+            ));
+          }
+          setView({ name: "preview", programId: program.id, sessionIdx: view.sessionIdx });
+        }} />;
   }
   return (
     <div className="px-4 pt-6">
@@ -966,7 +987,7 @@ function SessionsScreen({ program, logs, back, onOpenSession, onDeleteSessions, 
 }
 
 /* ---------- Aperçu d'une séance avant de la démarrer ---------- */
-function SessionPreview({ program, session, sessionIdx, logs, back, onStart }) {
+function SessionPreview({ program, session, sessionIdx, logs, back, onStart, onEdit }) {
   const done = logs.filter(
     (l) => l.programId === program.id && l.sessionName.toLowerCase() === session.name.toLowerCase()
   );
@@ -979,10 +1000,18 @@ function SessionPreview({ program, session, sessionIdx, logs, back, onStart }) {
         <ArrowLeft size={16} /> {program.name}
       </button>
 
-      <Eyebrow className="mt-2">Séance {sessionIdx + 1}</Eyebrow>
-      <h1 className="font-disp text-2xl font-bold uppercase leading-tight">{session.name}</h1>
-      <div className="font-num mt-1 text-sm text-stone-500">
-        {session.exercises.length} exercices · {totalSets} séries
+      <div className="mt-2 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Eyebrow>Séance {sessionIdx + 1}</Eyebrow>
+          <h1 className="font-disp text-2xl font-bold uppercase leading-tight">{session.name}</h1>
+          <div className="font-num mt-1 text-sm text-stone-500">
+            {session.exercises.length} exercices · {totalSets} séries
+          </div>
+        </div>
+        <button onClick={onEdit}
+          className="font-disp mt-1 shrink-0 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold uppercase text-stone-600">
+          Modifier
+        </button>
       </div>
 
       {last && (
@@ -1036,6 +1065,177 @@ function SessionPreview({ program, session, sessionIdx, logs, back, onStart }) {
         <button onClick={onStart}
           className="font-disp flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 py-4 text-lg font-bold uppercase tracking-wide text-white shadow-lg">
           <Play size={20} /> Démarrer la séance
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Éditeur de séance : nom, exercices, ordre ---------- */
+const EMPTY_EX = { name: "", notes: "", reps: "", sets: 3, rest: "", load: "", video: null };
+
+function SessionEditor({ program, session, sessionIdx, back, onSave, setConfirm }) {
+  const [name, setName] = useState(session.name);
+  const [exs, setExs] = useState(() => structuredClone(session.exercises));
+  const [openIdx, setOpenIdx] = useState(null);
+  const dirty =
+    name !== session.name || JSON.stringify(exs) !== JSON.stringify(session.exercises);
+
+  const setEx = (i, field, value) =>
+    setExs((list) => list.map((e, j) => (j === i ? { ...e, [field]: value } : e)));
+
+  const move = (i, dir) => {
+    const j = i + dir;
+    if (j < 0 || j >= exs.length) return;
+    setExs((list) => {
+      const n = [...list];
+      [n[i], n[j]] = [n[j], n[i]];
+      return n;
+    });
+    setOpenIdx(j);
+  };
+
+  const addEx = () => {
+    setExs((list) => [...list, { ...EMPTY_EX, id: list.length + 1 }]);
+    setOpenIdx(exs.length);
+  };
+
+  const removeEx = (i) =>
+    setConfirm({
+      title: "Supprimer l'exercice",
+      detail: `« ${exs[i].name || "Sans nom"} » sera retiré de cette séance. L'historique déjà enregistré n'est pas modifié.`,
+      confirmLabel: "Supprimer", danger: true,
+      onConfirm: () => {
+        setExs((list) => list.filter((_, j) => j !== i));
+        setOpenIdx(null);
+        setConfirm(null);
+      },
+    });
+
+  const quit = () => {
+    if (!dirty) return back();
+    setConfirm({
+      title: "Abandonner les modifications",
+      detail: "Les changements apportés à cette séance seront perdus.",
+      confirmLabel: "Abandonner", danger: true,
+      onConfirm: () => { setConfirm(null); back(); },
+    });
+  };
+
+  const save = () => {
+    const cleaned = exs
+      .filter((e) => e.name.trim())
+      .map((e, i) => ({
+        ...e,
+        id: i + 1,
+        name: e.name.trim(),
+        sets: Math.max(1, parseInt(e.sets, 10) || 1),
+        video: e.video && String(e.video).startsWith("http") ? e.video : null,
+      }));
+    if (!cleaned.length) {
+      setConfirm({
+        title: "Séance vide",
+        detail: "Ajoute au moins un exercice avec un nom avant d'enregistrer.",
+        confirmLabel: "Compris",
+        onConfirm: () => setConfirm(null),
+      });
+      return;
+    }
+    onSave({ ...session, name: name.trim() || session.name, exercises: cleaned });
+  };
+
+  const field = (label, value, onChange, placeholder, type = "text") => (
+    <label className="block">
+      <span className="text-xs font-semibold text-stone-500">{label}</span>
+      <input
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        inputMode={type === "number" ? "numeric" : undefined}
+        className="mt-1 w-full rounded-lg border border-stone-300 bg-stone-50 px-3 py-2.5 text-base"
+      />
+    </label>
+  );
+
+  return (
+    <div className="px-4 pb-28 pt-6">
+      <button onClick={quit} className="flex items-center gap-1 text-sm font-semibold text-stone-500">
+        <ArrowLeft size={16} /> Annuler
+      </button>
+      <h1 className="font-disp mt-2 text-2xl font-bold uppercase leading-tight">Modifier la séance</h1>
+
+      <label className="mt-4 block">
+        <span className="text-xs font-semibold text-stone-500">Nom de la séance</span>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="mt-1 w-full rounded-xl border border-stone-300 bg-white p-3 text-base font-semibold"
+        />
+      </label>
+
+      <div className="mt-4 flex items-center justify-between">
+        <Eyebrow>Exercices ({exs.length})</Eyebrow>
+        <span className="text-xs text-stone-400">Appuie pour déplier</span>
+      </div>
+
+      <div className="mt-2 space-y-2">
+        {exs.map((ex, i) => (
+          <div key={i} className={`overflow-hidden rounded-xl border bg-white ${openIdx === i ? "border-blue-700" : "border-stone-200"}`}>
+            <div className="flex items-center gap-2 p-3">
+              <button onClick={() => setOpenIdx(openIdx === i ? null : i)}
+                className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <span className="font-num w-6 shrink-0 text-center text-xs text-stone-400">{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate font-semibold leading-tight">
+                  {ex.name || <span className="italic text-stone-400">Nouvel exercice</span>}
+                </span>
+                <ChevronDown size={18} className={`shrink-0 text-stone-400 ${openIdx === i ? "rotate-180" : ""}`} />
+              </button>
+              <div className="flex shrink-0 flex-col">
+                <button onClick={() => move(i, -1)} disabled={i === 0}
+                  className={`px-1.5 ${i === 0 ? "text-stone-200" : "text-stone-400"}`}>▲</button>
+                <button onClick={() => move(i, 1)} disabled={i === exs.length - 1}
+                  className={`px-1.5 ${i === exs.length - 1 ? "text-stone-200" : "text-stone-400"}`}>▼</button>
+              </div>
+            </div>
+
+            {openIdx === i && (
+              <div className="space-y-3 border-t border-stone-100 p-3">
+                {field("Nom de l'exercice", ex.name, (v) => setEx(i, "name", v), "Ex. Tractions supination")}
+                <label className="block">
+                  <span className="text-xs font-semibold text-stone-500">Consignes</span>
+                  <textarea
+                    value={ex.notes ?? ""}
+                    onChange={(e) => setEx(i, "notes", e.target.value)}
+                    placeholder="Conseils d'exécution, tempo, points d'attention…"
+                    className="mt-1 h-20 w-full rounded-lg border border-stone-300 bg-stone-50 px-3 py-2 text-sm"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  {field("Répétitions / durée", ex.reps, (v) => setEx(i, "reps", v), "8-10 ou 30 s")}
+                  {field("Séries", ex.sets, (v) => setEx(i, "sets", v), "3", "number")}
+                  {field("Repos", ex.rest, (v) => setEx(i, "rest", v), "90 s")}
+                  {field("Charge", ex.load, (v) => setEx(i, "load", v), "20 kg")}
+                </div>
+                {field("Lien vidéo (facultatif)", ex.video, (v) => setEx(i, "video", v), "https://…")}
+                <button onClick={() => removeEx(i)}
+                  className="font-disp flex items-center gap-1.5 rounded-lg px-1 py-1 text-xs font-bold uppercase text-red-600">
+                  <Trash2 size={15} /> Supprimer cet exercice
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <button onClick={addEx}
+        className="font-disp mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-blue-700 py-3.5 text-base font-bold uppercase text-blue-700">
+        <Plus size={18} strokeWidth={3} /> Ajouter un exercice
+      </button>
+
+      <div className="fixed bottom-16 left-1/2 w-full max-w-md -translate-x-1/2 px-3 pb-2">
+        <button onClick={save}
+          className={`font-disp w-full rounded-xl py-4 text-lg font-bold uppercase tracking-wide text-white shadow-lg ${dirty ? "bg-emerald-600" : "bg-stone-400"}`}>
+          Enregistrer les modifications
         </button>
       </div>
     </div>
