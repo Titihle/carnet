@@ -12,6 +12,7 @@ import {
   backupFileName, buildBackup, countLabel, logsLostByReplace, mergeBackup, parseBackup, plural, updatePrograms,
 } from "./sauvegarde.js";
 import { listSnapshots, takeSnapshot } from "./instantanes.js";
+import { appendSessions, compareSessions, parseProgram } from "./programme.js";
 import { DEMO } from "./demo.js";
 
 /* ============================================================
@@ -77,42 +78,6 @@ function restSeconds(str) {
   if (unit.startsWith("m")) return Math.round(v * 60);
   if (unit.startsWith("s")) return Math.round(v);
   return v <= 10 ? Math.round(v * 60) : Math.round(v); // sans unité : ≤10 → minutes
-}
-
-/* ---------- Analyse du texte collé depuis Excel ---------- */
-function parseProgram(text) {
-  const out = { objectif: "", note: "", sessions: [], warnings: [] };
-  let cur = null;
-  const push = () => { if (cur && cur.exercises.length) out.sessions.push(cur); cur = null; };
-  for (const raw of String(text || "").split(/\r?\n/)) {
-    const cells = raw.split("\t").map((c) => c.trim());
-    const c0 = cells[0] || "";
-    if (!c0 && !cells.some(Boolean)) continue;
-    if (/^objectif$/i.test(c0)) { out.objectif = cells[1] || ""; continue; }
-    if (/^note/i.test(c0)) { out.note = cells[1] || ""; continue; }
-    if (/^nom de la s/i.test(c0)) { push(); cur = { name: cells[1] || "Séance sans nom", exercises: [] }; continue; }
-    if (/^id$/i.test(c0)) continue; // ligne d'en-tête
-    if (cur && /^\d+$/.test(c0)) {
-      const video = (cells[7] || "").startsWith("http") ? cells[7] : null;
-      cur.exercises.push({
-        id: parseInt(c0, 10),
-        name: cells[1] || `Exercice ${c0}`,
-        notes: cells[2] || "",
-        reps: cells[3] || "",
-        sets: Math.max(1, parseInt(cells[4], 10) || 1),
-        rest: cells[5] || "",
-        load: cells[6] || "",
-        video,
-      });
-      continue;
-    }
-    if (c0) out.warnings.push(c0.slice(0, 40));
-  }
-  push();
-  // Nom suggéré : préfixe commun avant « # » (ex. « BMU #1 » → « BMU »)
-  const prefixes = out.sessions.map((s) => (s.name.split("#")[0] || "").trim()).filter(Boolean);
-  out.suggestedName = prefixes.length && prefixes.every((p) => p === prefixes[0]) ? prefixes[0] : "";
-  return out;
 }
 
 /* ---------- Import intelligent : texte libre → programme via IA ---------- */
@@ -545,7 +510,7 @@ function TabBar({ tab, setTab, activeExists }) {
    ============================================================ */
 function ProgramsTab({ programs, logs, view, setView, savePrograms, saveLogs, requestStart, active, goWorkout, setConfirm, settings, saveSettings, recovery, onRecover, onIgnoreRecovery }) {
   if (view.name === "import")
-    return <ImportScreen programs={programs} savePrograms={savePrograms} back={() => setView({ name: "list" })}
+    return <ImportScreen programs={programs} pasted={view.pasted} savePrograms={savePrograms} back={() => setView({ name: "list" })}
       apiKey={settings.apiKey} openSettings={() => setView({ name: "settings" })} />;
   if (view.name === "settings")
     return <SettingsScreen programs={programs} logs={logs} savePrograms={savePrograms} saveLogs={saveLogs}
@@ -590,6 +555,8 @@ function ProgramsTab({ programs, logs, view, setView, savePrograms, saveLogs, re
           setView({ name: "preview", programId: program.id, sessionIdx: view.sessionIdx });
         }} />;
   }
+  const pasteProgram = async () => setView({ name: "import", pasted: await readClipboard() });
+
   return (
     <div className="px-4 pt-6">
       <div className="flex items-start justify-between gap-3">
@@ -645,8 +612,8 @@ function ProgramsTab({ programs, logs, view, setView, savePrograms, saveLogs, re
         <div className="mt-8 rounded-2xl border-2 border-dashed border-stone-300 p-6 text-center">
           <ClipboardPaste size={28} className="mx-auto text-stone-400" />
           <p className="mt-3 text-sm text-stone-600">
-            Aucun programme pour l'instant. Ouvre ton fichier Excel, sélectionne un onglet entier,
-            copie-le, puis colle-le ici.
+            Aucun programme pour l'instant. Copie le bloc préparé par Claude, ou un onglet entier de
+            ton fichier Excel, puis appuie sur « Coller un programme ».
           </p>
         </div>
       )}
@@ -678,18 +645,29 @@ function ProgramsTab({ programs, logs, view, setView, savePrograms, saveLogs, re
         })}
       </div>
 
-      <button onClick={() => setView({ name: "import" })}
+      <button onClick={pasteProgram}
         className="font-disp mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 py-4 text-lg font-bold uppercase tracking-wide text-white">
-        <ClipboardPaste size={20} /> Importer un programme
+        <ClipboardPaste size={20} /> Coller un programme
+      </button>
+      <button onClick={() => setView({ name: "import" })}
+        className="mt-1 w-full py-3 text-center text-sm font-semibold text-stone-500">
+        Importer autrement
       </button>
     </div>
   );
 }
 
+/* Texte du presse-papiers, ou null si le navigateur en refuse la lecture */
+async function readClipboard() {
+  try { return await navigator.clipboard.readText(); } catch { return null; }
+}
+
 /* ---------- Écran d'import : collage Excel ou texte libre (IA) ---------- */
-function ImportScreen({ programs, savePrograms, back, apiKey, openSettings }) {
+function ImportScreen({ programs, pasted, savePrograms, back, apiKey, openSettings }) {
   const [mode, setMode] = useState("excel"); // excel | ai
-  const [text, setText] = useState("");
+  const [text, setText] = useState(pasted || "");
+  const [pasteRefused, setPasteRefused] = useState(pasted === null);
+  const [onChanged, setOnChanged] = useState("keep"); // keep | update | add
   const [aiText, setAiText] = useState("");
   const [aiResult, setAiResult] = useState(null);
   const [aiBusy, setAiBusy] = useState(false);
@@ -706,6 +684,14 @@ function ImportScreen({ programs, savePrograms, back, apiKey, openSettings }) {
     ? programs.find((p) => p.name.toLowerCase() === finalName.toLowerCase())
     : null;
   const aiReady = !!apiKey;
+  const cmp = existing && hasSessions ? compareSessions(existing.sessions, parsed.sessions) : null;
+  const nbToSave = cmp ? cmp.added.length + (onChanged === "keep" ? 0 : cmp.changed.length) : 0;
+
+  const paste = async () => {
+    const t = await readClipboard();
+    setPasteRefused(t === null);
+    if (t !== null) setText(t);
+  };
 
   const runAi = async () => {
     setAiBusy(true); setAiError(""); setAiResult(null);
@@ -727,7 +713,7 @@ function ImportScreen({ programs, savePrograms, back, apiKey, openSettings }) {
         ...existing,
         objectif: existing.objectif || parsed.objectif,
         note: existing.note || parsed.note,
-        sessions: [...existing.sessions, ...parsed.sessions],
+        sessions: appendSessions(existing.sessions, cmp, onChanged),
         importedAt: Date.now(),
       };
       next = programs.map((p) => (p.id === existing.id ? merged : p));
@@ -765,17 +751,28 @@ function ImportScreen({ programs, savePrograms, back, apiKey, openSettings }) {
       {mode === "excel" ? (
         <>
           <p className="mt-3 text-sm text-stone-600">
-            Dans Excel : sélectionne toutes les lignes d'un onglet, copie, puis colle ci-dessous. Lecture instantanée, sans connexion.
+            Copie le bloc préparé par Claude, ou toutes les lignes d'un onglet Excel, puis colle ici. Lecture instantanée, sans connexion.
           </p>
+          <button onClick={paste}
+            className="font-disp mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-blue-700 py-3 text-base font-bold uppercase text-blue-700">
+            <ClipboardPaste size={18} /> Coller
+          </button>
+          {pasteRefused && (
+            <p className="mt-2 text-sm text-amber-700">
+              Le téléphone n'a pas laissé Carnet lire ce que tu as copié. Appuie longuement dans la zone ci-dessous, puis choisis « Coller ».
+            </p>
+          )}
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Colle ton programme Excel ici…"
+            placeholder="Colle ton programme ici…"
             className="font-num mt-3 h-40 w-full rounded-xl border border-stone-300 bg-white p-3 text-xs text-stone-700"
           />
           {text.trim() && !hasSessions && (
             <p className="mt-3 rounded-xl border border-stone-200 bg-white p-4 text-sm text-red-600">
-              Aucune séance détectée. Vérifie que le collage vient bien d'Excel (colonnes séparées par des tabulations) — sinon, essaie l'onglet « Texte libre ».
+              {parsed.glued
+                ? "Les colonnes de ce bloc se sont collées les unes aux autres pendant la copie. Demande à Claude de te redonner le programme sous forme de tableau, puis recopie-le."
+                : "Aucune séance détectée. Vérifie que tu as copié tout le bloc de Claude ou tout l'onglet Excel, y compris les lignes « Nom de la séance »."}
             </p>
           )}
         </>
@@ -834,6 +831,11 @@ function ImportScreen({ programs, savePrograms, back, apiKey, openSettings }) {
                 {parsed.warnings.length} ligne{parsed.warnings.length > 1 ? "s" : ""} non reconnue{parsed.warnings.length > 1 ? "s" : ""} (ignorée{parsed.warnings.length > 1 ? "s" : ""}).
               </p>
             )}
+            {parsed.withoutSets > 0 && (
+              <p className="mt-2 text-xs text-amber-700">
+                Nombre de séries illisible pour {plural(parsed.withoutSets, "exercice")} : 1 série par défaut.
+              </p>
+            )}
             {mode === "ai" && (
               <p className="mt-2 text-xs text-stone-500">
                 Vérifie le résultat avant d'enregistrer — l'IA fait au mieux avec ce qu'elle lit.
@@ -851,19 +853,34 @@ function ImportScreen({ programs, savePrograms, back, apiKey, openSettings }) {
 
           {existing ? (
             <>
-              <p className="mt-2 text-xs text-amber-700">
-                Un programme « {existing.name} » existe déjà. Ajouter ces séances à sa suite, ou tout remplacer ? (Historique conservé dans les deux cas.)
-              </p>
-              <div className="mt-3 flex gap-3">
-                <button onClick={() => doSave(true)}
-                  className="font-disp flex-1 rounded-xl border-2 border-blue-700 py-3.5 text-base font-bold uppercase text-blue-700">
-                  Ajouter les séances
-                </button>
-                <button onClick={() => doSave(false)}
-                  className="font-disp flex-1 rounded-xl bg-blue-700 py-3.5 text-base font-bold uppercase text-white">
-                  Remplacer
-                </button>
+              <div className="mt-3 rounded-xl border border-stone-200 bg-white p-4 text-sm text-stone-600">
+                <b className="text-stone-900">« {existing.name} » est déjà dans ton carnet.</b>
+                <ul className="mt-1 space-y-0.5">
+                  {cmp.added.length > 0 && <li>{plural(cmp.added.length, "séance")} à ajouter</li>}
+                  {cmp.same > 0 && <li>{plural(cmp.same, "séance")} déjà en place</li>}
+                  {cmp.changed.length > 0 && <li>{plural(cmp.changed.length, "séance")} de même nom, au contenu différent :</li>}
+                </ul>
+                {cmp.changed.length > 0 && (
+                  <div className="mt-2 space-y-2">
+                    {[["keep", "Garder celles du carnet"], ["update", "Les remplacer par les nouvelles"], ["add", "Garder les deux"]].map(([id, label]) => (
+                      <label key={id} className="flex items-center gap-3 py-1 text-stone-900">
+                        <input type="radio" name="changed" checked={onChanged === id} onChange={() => setOnChanged(id)}
+                          className="h-5 w-5 shrink-0 accent-blue-700" />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
+              <button onClick={() => doSave(true)} disabled={!nbToSave}
+                className={`font-disp mt-3 w-full rounded-xl py-4 text-lg font-bold uppercase tracking-wide text-white ${nbToSave ? "bg-blue-700" : "bg-stone-300"}`}>
+                {nbToSave ? `Enregistrer ${plural(nbToSave, "séance")}` : "Rien à ajouter"}
+              </button>
+              <button onClick={() => doSave(false)}
+                className="mt-1 w-full py-3 text-center text-sm font-semibold text-stone-500">
+                Remplacer tout le programme
+              </button>
+              <p className="text-center text-xs text-stone-500">L'historique est conservé dans tous les cas.</p>
             </>
           ) : (
             <button onClick={() => doSave(false)} disabled={!finalName}
