@@ -13,6 +13,7 @@ import {
 } from "./sauvegarde.js";
 import { listSnapshots, takeSnapshot } from "./instantanes.js";
 import { appendSessions, compareSessions, parseProgram } from "./programme.js";
+import { useBackButton, useBackHandler } from "./retour.js";
 import { DEMO } from "./demo.js";
 
 /* ============================================================
@@ -236,6 +237,7 @@ const Eyebrow = ({ children, className = "" }) => (
 );
 
 function Sheet({ onClose, children }) {
+  useBackHandler(onClose);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
       <div
@@ -302,6 +304,11 @@ export default function App() {
       takeSnapshot({ programs: p, logs: l }, "jour");
     })();
   }, []);
+
+  const goHome = () => {
+    setTab("programs"); setView({ name: "list" }); setHistView({ name: "list" });
+  };
+  useBackButton(tab !== "programs" || view.name !== "list" || !!confirm, goHome);
 
   const persist = (key, val) => {
     const ok = writeKey(key, val);
@@ -464,12 +471,16 @@ export default function App() {
               onIgnoreRecovery={() => { saveSettings({ ...settings, ignoredRecovery: recovery.id }); setRecovery(null); }}
             />
           )}
-          {tab === "workout" && (
-            <WorkoutTab
-              active={active} logs={logs} saveActive={saveActive}
-              finishWorkout={finishWorkout} goPrograms={() => setTab("programs")}
-              setConfirm={setConfirm}
-            />
+          {/* Reste en place pendant la séance, même sur un autre écran : sinon le repos en cours est annulé */}
+          {(active || tab === "workout") && (
+            <div hidden={tab !== "workout"}>
+              <WorkoutTab
+                key={active?.id}
+                active={active} logs={logs} saveActive={saveActive}
+                finishWorkout={finishWorkout} goPrograms={() => setTab("programs")}
+                setConfirm={setConfirm}
+              />
+            </div>
           )}
           {tab === "history" && (
             <HistoryTab logs={logs} saveLogs={saveLogs} histView={histView} setHistView={setHistView} setConfirm={setConfirm} />
@@ -1346,6 +1357,7 @@ function SessionEditor({ program, session, sessionIdx, back, onSave, setConfirm 
       onConfirm: () => { setConfirm(null); back(); },
     });
   };
+  useBackHandler(quit, dirty);
 
   const save = () => {
     const cleaned = exs
