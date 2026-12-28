@@ -1,6 +1,6 @@
 /* Dessin 3D d'un geste (three.js). Chargé seulement à l'ouverture d'un geste. */
 import {
-  Box3, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
+  Box3, BoxGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
   Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, QuadraticBezierCurve3,
   Scene, SphereGeometry, TubeGeometry, Vector3, WebGLRenderer,
 } from "three";
@@ -11,8 +11,13 @@ const WOOD = "#d9b088", JOINT = "#b98a5e", SHIRT = "#1d4ed8", SHORTS = "#292524"
 const BAND_ANCHOR = -62; // attache de l'élastique, à gauche
 const UP = new Vector3(0, 1, 0);
 const vec = (p) => new Vector3(...p);
-const point = (s, name) =>
-  s[name] ?? s[name.startsWith("hand") ? "arms" : "legs"][Number(name.at(-1))].end;
+/* Point suivi par une flèche : « pelvis », « hand0 », « knee1 »… */
+const LIMBS = { hand: ["arms", "end"], elbow: ["arms", "mid"], foot: ["legs", "end"], knee: ["legs", "mid"] };
+const point = (s, name) => {
+  if (s[name]) return s[name];
+  const [limbs, part] = LIMBS[name.slice(0, -1)];
+  return s[limbs][Number(name.at(-1))][part];
+};
 
 /* Place un objet de hauteur 1, orienté vers y, entre deux points */
 function stretch(mesh, a, b) {
@@ -126,6 +131,22 @@ function props(kind, group, first) {
   return (s) => pair.forEach((g, i) => g.position.set(...s.arms[i].end));
 }
 
+/* Objets décrits par la position elle-même : mur, siège, bâton, sangle, rouleau */
+const GEAR = { wall: "#d6d3d1", wood: "#a8794f", metal: METAL, band: "#dc2626" };
+function gear(first, group) {
+  const items = (first.gear ?? []).map((o) => {
+    const material = new MeshStandardMaterial({ color: GEAR[o.color], roughness: 0.8 });
+    // Le mur reste transparent, pour ne jamais cacher le corps
+    if (o.color === "wall") Object.assign(material, { transparent: true, opacity: 0.55, depthWrite: false });
+    const m = new Mesh(o.kind === "box" ? new BoxGeometry(...o.size) : new CylinderGeometry(o.radius, o.radius, 1, 18), material);
+    m.castShadow = o.color !== "wall";
+    if (o.kind === "box") m.position.set(...o.at);
+    group.add(m);
+    return m;
+  });
+  return (now) => now.gear?.forEach((o, i) => { if (o.kind === "rod") stretch(items[i], vec(o.from), vec(o.to)); });
+}
+
 /* Flèches le long du trajet des extrémités, pour chaque étape */
 function arrows(g, group) {
   const material = new MeshBasicMaterial({ color: ARROW, transparent: true, opacity: 0.9, depthTest: false });
@@ -194,6 +215,7 @@ export function createScene(canvas, g) {
   scene.add(body);
   const pose = mannequin(body);
   const moveProps = props(g.prop, body, skeleton(frame(g, 0).pose));
+  const moveGear = gear(frame(g, 0).pose, body);
   const paths = arrows(g, scene);
 
   const resize = () => {
@@ -228,6 +250,7 @@ export function createScene(canvas, g) {
       const now = frame(g, ms), s = skeleton(now.pose);
       pose(s);
       moveProps(s);
+      moveGear(now.pose);
       paths.forEach((p, i) => { p.visible = showArrows && i === now.step; });
       renderer.render(scene, camera);
     },

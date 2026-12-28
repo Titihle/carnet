@@ -15,7 +15,7 @@ import { listSnapshots, takeSnapshot } from "./instantanes.js";
 import { appendSessions, compareSessions, parseProgram } from "./programme.js";
 import { useBackButton, useBackHandler } from "./retour.js";
 import { addReport, clearReports, listReports, reportsText } from "./signalements.js";
-import { findGeste } from "./gestes.js";
+import { findGestes } from "./gestes.js";
 import { DEMO } from "./demo.js";
 
 /* ============================================================
@@ -293,29 +293,42 @@ function DoubtForm({ name }) {
   );
 }
 
-/* « Voir le geste » si une animation existe, sinon de quoi la demander */
+/* « Voir le geste » si une animation existe, sinon de quoi la demander. Un
+   enchaînement (« 90/90 + squat cosaque ») montre un geste à la fois. */
 function GesteLink({ name }) {
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(0);
   const [asked, setAsked] = useState(() => listReports().some((r) => r.type === "request" && r.exercise === name));
-  const geste = findGeste(name);
-  if (!geste)
+  const gestes = findGestes(name);
+  if (!gestes.length)
     return (
       <button onClick={() => setAsked(addReport({ type: "request", exercise: name }))} disabled={asked}
         className="flex items-center gap-1 py-1 text-xs font-semibold text-stone-500">
         <PersonStanding size={14} /> {asked ? "Geste demandé" : "Demander le geste"}
       </button>
     );
+  const geste = gestes[shown];
   return (
     <>
       <button onClick={() => setOpen(true)} className="flex items-center gap-1 py-1 text-sm font-semibold text-blue-700">
-        <PersonStanding size={16} /> Voir le geste
+        <PersonStanding size={16} /> {gestes.length > 1 ? "Voir les gestes" : "Voir le geste"}
       </button>
       {open && (
         <Sheet onClose={() => setOpen(false)}>
+          {gestes.length > 1 && (
+            <div className="mb-3 flex gap-2">
+              {gestes.map((g, i) => (
+                <button key={g.title} onClick={() => setShown(i)} aria-pressed={i === shown}
+                  className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold ${i === shown ? "bg-stone-900 text-white" : "bg-stone-100 text-stone-700"}`}>
+                  {g.title}
+                </button>
+              ))}
+            </div>
+          )}
           <Suspense fallback={<p className="py-24 text-center text-sm text-stone-500">Chargement du geste…</p>}>
-            <Geste geste={geste} />
+            <Geste key={geste.title} geste={geste} />
           </Suspense>
-          <DoubtForm name={name} />
+          <DoubtForm key={shown} name={gestes.length > 1 ? `${name} (${geste.title})` : name} />
           <button onClick={() => setOpen(false)}
             className="font-disp mt-2 w-full rounded-xl border-2 border-stone-300 py-3 text-base font-bold uppercase text-stone-700">
             Fermer

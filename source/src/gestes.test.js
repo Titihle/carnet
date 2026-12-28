@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { duration, findGeste, frame, GESTES, skeleton } from "./gestes.js";
+import { duration, findGeste, findGestes, frame, GESTES, skeleton } from "./gestes.js";
+import { SOURCES } from "./sources.js";
 
 const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 
@@ -19,6 +20,15 @@ describe("gestes animés", () => {
         expect(p[1]).toBeGreaterThan(2);
       }
     }
+  });
+  it("décompose un enchaînement seulement si tous ses gestes sont connus", () => {
+    expect(findGestes("Rotation en fente + livre ouvert")).toEqual([GESTES.halfKneelTurn, GESTES.openBook]);
+    expect(findGestes("90/90 + squat cosaque")).toEqual([GESTES.ninety, GESTES.cossackSquat]);
+    expect(findGestes("Bird Dog")).toEqual([GESTES.birdDog]);
+    expect(findGestes("Échauffement + kip swings")).toEqual([]);
+  });
+  it("n'attribue une source qu'à des gestes qui existent", () => {
+    expect(Object.keys(SOURCES).filter((id) => !GESTES[id])).toEqual([]);
   });
   // Sans temps d'arrêt, toucher une étape afficherait la suivante
   it("marque un arrêt à chaque étape", () => {

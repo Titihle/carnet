@@ -78,6 +78,11 @@ export default function Geste({ geste }) {
         ))}
       </ol>
       <p className="mt-2 border-t border-stone-100 pt-2 text-sm font-semibold text-stone-800">{geste.tip}</p>
+      <p className="mt-1 text-xs text-stone-500">
+        {geste.source ? (
+          <>Comparé à : <a href={geste.source[1]} target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">{geste.source[0]}</a></>
+        ) : "Pas encore de source trouvée pour ce geste."}
+      </p>
     </div>
   );
 }
