@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { Suspense, lazy, useState, useEffect, useRef, useMemo } from "react";
 import {
   ArrowLeft, Check, ChevronDown, ClipboardPaste, Clock, Copy, Download, Dumbbell,
-  ExternalLink, History, Loader2, MessageSquare, Minus, Play, Plus,
+  ExternalLink, Flag, History, Loader2, MessageSquare, Minus, PersonStanding, Play, Plus,
   Settings, ShieldCheck, SkipForward, Sparkles, Trash2, TriangleAlert, TrendingUp, Upload, X,
 } from "lucide-react";
 import {
@@ -14,6 +14,8 @@ import {
 import { listSnapshots, takeSnapshot } from "./instantanes.js";
 import { appendSessions, compareSessions, parseProgram } from "./programme.js";
 import { useBackButton, useBackHandler } from "./retour.js";
+import { addReport, clearReports, listReports, reportsText } from "./signalements.js";
+import { findGeste } from "./gestes.js";
 import { DEMO } from "./demo.js";
 
 /* ============================================================
@@ -241,10 +243,109 @@ function Sheet({ onClose, children }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
       <div
-        className="w-full max-w-md rounded-t-2xl bg-white p-5 pb-8 shadow-2xl"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 pb-8 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {children}
+      </div>
+    </div>
+  );
+}
+
+/* La 3D pèse lourd : elle n'est chargée qu'à l'ouverture d'un geste */
+const Geste = lazy(() =>
+  import("./Geste.jsx").catch(() => ({
+    default: () => <p className="text-sm text-amber-800">Animation indisponible. Ferme l'app puis rouvre-la.</p>,
+  })));
+
+const DOUBTS = ["Mauvaise position", "Mouvement incomplet ou faux", "Ce n'est pas cet exercice", "Difficile à comprendre"];
+
+function DoubtForm({ name }) {
+  const [state, setState] = useState("closed"); // closed | open | sent | failed
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  if (state === "sent")
+    return <p role="status" className="mt-3 text-sm text-emerald-700">Signalé. Tu peux copier tes signalements pour Claude dans les réglages.</p>;
+  if (state === "closed")
+    return (
+      <button onClick={() => setState("open")} className="mt-2 flex items-center gap-1.5 py-2 text-sm font-semibold text-stone-500">
+        <Flag size={15} /> Signaler un geste douteux
+      </button>
+    );
+  const send = () =>
+    setState(addReport({ type: "doubt", exercise: name, reason, note: note.trim() }) ? "sent" : "failed");
+  return (
+    <fieldset className="mt-3 rounded-xl border border-stone-200 p-3">
+      <legend className="px-1 text-sm font-semibold">Qu'est-ce qui te semble faux ?</legend>
+      {DOUBTS.map((d) => (
+        <label key={d} className="flex items-center gap-3 py-1.5 text-sm">
+          <input type="radio" name="doubt" checked={reason === d} onChange={() => setReason(d)} className="h-5 w-5 accent-blue-700" /> {d}
+        </label>
+      ))}
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Précision (facultatif)" aria-label="Précision"
+        className="mt-1 w-full rounded-lg border border-stone-300 bg-stone-50 px-3 py-2 text-base" />
+      {state === "failed" && <p className="mt-2 text-sm text-red-600">Enregistrement impossible sur cet appareil.</p>}
+      <button onClick={send} disabled={!reason && !note.trim()}
+        className={`font-disp mt-3 w-full rounded-xl py-3 text-sm font-bold uppercase text-white ${reason || note.trim() ? "bg-blue-700" : "bg-stone-300"}`}>
+        Signaler
+      </button>
+    </fieldset>
+  );
+}
+
+/* « Voir le geste » si une animation existe, sinon de quoi la demander */
+function GesteLink({ name }) {
+  const [open, setOpen] = useState(false);
+  const [asked, setAsked] = useState(() => listReports().some((r) => r.type === "request" && r.exercise === name));
+  const geste = findGeste(name);
+  if (!geste)
+    return (
+      <button onClick={() => setAsked(addReport({ type: "request", exercise: name }))} disabled={asked}
+        className="flex items-center gap-1 py-1 text-xs font-semibold text-stone-500">
+        <PersonStanding size={14} /> {asked ? "Geste demandé" : "Demander le geste"}
+      </button>
+    );
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className="flex items-center gap-1 py-1 text-sm font-semibold text-blue-700">
+        <PersonStanding size={16} /> Voir le geste
+      </button>
+      {open && (
+        <Sheet onClose={() => setOpen(false)}>
+          <Suspense fallback={<p className="py-24 text-center text-sm text-stone-500">Chargement du geste…</p>}>
+            <Geste geste={geste} />
+          </Suspense>
+          <DoubtForm name={name} />
+          <button onClick={() => setOpen(false)}
+            className="font-disp mt-2 w-full rounded-xl border-2 border-stone-300 py-3 text-base font-bold uppercase text-stone-700">
+            Fermer
+          </button>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function ReportsCard() {
+  const [reports, setReports] = useState(listReports);
+  const [copy, setCopy] = useState(""); // "" | done | refused
+  if (!reports.length) return null;
+  const text = reportsText(reports);
+  return (
+    <div className="mt-3 rounded-xl border border-stone-200 bg-white p-4">
+      <div className="font-disp text-lg font-bold uppercase">Gestes à améliorer ({reports.length})</div>
+      <p className="mt-1 text-sm text-stone-600">Copie cette liste et colle-la dans ta conversation avec Claude.</p>
+      <pre className="font-num mt-2 max-h-40 select-text overflow-auto whitespace-pre-wrap rounded-lg bg-stone-100 p-3 text-xs text-stone-700">{text}</pre>
+      {copy === "refused" && <p className="mt-2 text-xs text-amber-700">Copie refusée : sélectionne le texte ci-dessus à la main.</p>}
+      <div className="mt-3 flex gap-2">
+        <button onClick={() => { clearReports(); setReports([]); }}
+          className="font-disp flex-1 rounded-xl border-2 border-stone-300 py-3 text-sm font-bold uppercase text-stone-700">
+          Vider la liste
+        </button>
+        <button onClick={() => navigator.clipboard.writeText(text).then(() => setCopy("done"), () => setCopy("refused"))}
+          className="font-disp flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-700 py-3 text-sm font-bold uppercase text-white">
+          <Copy size={16} /> {copy === "done" ? "Copié !" : "Copier"}
+        </button>
       </div>
     </div>
   );
@@ -1095,6 +1196,8 @@ function SettingsScreen({ programs, logs, savePrograms, saveLogs, settings, save
         )}
       </div>
 
+      <ReportsCard />
+
       <div className="mt-3 rounded-xl border border-stone-200 bg-white p-4">
         <div className="font-disp text-lg font-bold uppercase">Import intelligent (IA)</div>
         <p className="mt-1 text-sm text-stone-600">
@@ -1277,6 +1380,7 @@ function SessionPreview({ program, session, sessionIdx, logs, back, onStart, onE
                   </div>
                   {ex.notes && <p className="mt-1.5 text-sm text-stone-600">{ex.notes}</p>}
                   <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                    <GesteLink name={ex.name} />
                     {ex.video && (
                       <a href={ex.video} target="_blank" rel="noreferrer"
                         className="flex items-center gap-1 text-sm font-semibold text-blue-700">
@@ -1743,6 +1847,7 @@ function ExerciseCard({ ex, idx, total, open, setOpen, logs, toggleSet, setField
         <div className="border-t border-stone-100 px-4 pb-4">
           {ex.notes && <p className="mt-3 text-sm text-stone-600">{ex.notes}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-3">
+            <GesteLink name={ex.name} />
             {ex.video && (
               <a href={ex.video} target="_blank" rel="noreferrer"
                 className="flex items-center gap-1 text-sm font-semibold text-blue-700">

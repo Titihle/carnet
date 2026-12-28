@@ -1,0 +1,218 @@
+/* Dessin 3D d'un geste (three.js). Chargé seulement à l'ouverture d'un geste. */
+import {
+  Box3, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
+  Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, QuadraticBezierCurve3,
+  Scene, SphereGeometry, TubeGeometry, Vector3, WebGLRenderer,
+} from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { duration, frame, skeleton, stepPose } from "./gestes.js";
+
+const WOOD = "#d9b088", JOINT = "#b98a5e", SHIRT = "#1d4ed8", SHORTS = "#292524", METAL = "#57534e", ARROW = "#f59e0b";
+const UP = new Vector3(0, 1, 0);
+const vec = (p) => new Vector3(...p);
+const point = (s, name) =>
+  name === "pelvis" ? s.pelvis : s[name.startsWith("hand") ? "arms" : "legs"][Number(name.at(-1))].end;
+
+/* Place un objet de hauteur 1, orienté vers y, entre deux points */
+function stretch(mesh, a, b) {
+  const dir = b.clone().sub(a), len = dir.length();
+  mesh.position.copy(a).addScaledVector(dir, 0.5);
+  mesh.scale.y = len || 0.001;
+  if (len) mesh.quaternion.setFromUnitVectors(UP, dir.divideScalar(len));
+}
+
+function mannequin(group) {
+  const materials = {};
+  const material = (c) => (materials[c] ??= new MeshStandardMaterial({ color: c, roughness: 0.75 }));
+  const put = (geometry, color) => {
+    const m = new Mesh(geometry, material(color));
+    m.castShadow = true;
+    group.add(m);
+    return m;
+  };
+  const ball = (r, c) => put(new SphereGeometry(r, 20, 14), c);
+  const bone = (ra, rb, c) => {
+    const tube = put(new CylinderGeometry(rb, ra, 1, 18, 1), c);
+    return (a, b) => stretch(tube, a, b);
+  };
+  const place = (m, p) => m.position.copy(p);
+
+  const arms = [0, 1].map(() => ({
+    upper: bone(4.4, 3.4, SHIRT), fore: bone(3.3, 2.6, WOOD),
+    shoulder: ball(4.9, SHIRT), elbow: ball(3.5, JOINT), hand: ball(3.8, WOOD),
+  }));
+  const legs = [0, 1].map(() => ({
+    thigh: bone(6.2, 4.6, SHORTS), shin: bone(4.3, 3.1, WOOD), foot: bone(3.4, 2.8, METAL),
+    hip: ball(6.4, SHORTS), knee: ball(5, JOINT), ankle: ball(3.5, METAL), toe: ball(2.8, METAL),
+  }));
+  const N = 7;
+  const spine = Array.from({ length: N }, (_, i) => ball(8 + i * 0.25, i < 2 ? SHORTS : SHIRT));
+  const trunk = Array.from({ length: N - 1 }, (_, i) => bone(8 + i * 0.25, 8.25 + i * 0.25, i < 1 ? SHORTS : SHIRT));
+  const shoulders = bone(5, 5, SHIRT), hips = bone(6.4, 6.4, SHORTS), throat = bone(3.6, 3.6, WOOD);
+  const head = ball(8.6, WOOD), nose = ball(2, JOINT), hair = ball(9, SHORTS);
+
+  return (s) => {
+    const neck = vec(s.neck), skull = vec(s.head), look = vec(s.look);
+    const curve = new QuadraticBezierCurve3(vec(s.pelvis), vec(s.bend), neck.clone().lerp(vec(s.pelvis), 0.12));
+    const pts = curve.getPoints(N - 1);
+    pts.forEach((p, i) => place(spine[i], p));
+    trunk.forEach((t, i) => t(pts[i], pts[i + 1]));
+    throat(neck, skull);
+    place(head, skull);
+    place(nose, skull.clone().addScaledVector(look, 9));
+    place(hair, skull.clone().addScaledVector(look, -2.2).addScaledVector(skull.clone().sub(neck).normalize(), 1.4));
+    s.arms.forEach((l, i) => {
+      const [a, b, c] = [vec(l.from), vec(l.mid), vec(l.end)], m = arms[i];
+      m.upper(a, b); m.fore(b, c); place(m.shoulder, a); place(m.elbow, b); place(m.hand, c);
+    });
+    s.legs.forEach((l, i) => {
+      const [a, b, c, d] = [vec(l.from), vec(l.mid), vec(l.end), vec(l.toe)], m = legs[i];
+      m.thigh(a, b); m.shin(b, c); m.foot(c, d);
+      place(m.hip, a); place(m.knee, b); place(m.ankle, c); place(m.toe, d);
+    });
+    shoulders(vec(s.arms[0].from), vec(s.arms[1].from));
+    hips(vec(s.legs[0].from), vec(s.legs[1].from));
+  };
+}
+
+/* Accessoires, suivant les mains si besoin */
+function props(kind, group, first) {
+  const metal = new MeshStandardMaterial({ color: METAL, roughness: 0.4, metalness: 0.5 });
+  const alongZ = (r, len) => {
+    const m = new Mesh(new CylinderGeometry(r, r, len, 24), metal);
+    m.rotation.x = Math.PI / 2;
+    m.castShadow = true;
+    return m;
+  };
+  if (kind === "bar") {
+    const bar = alongZ(1.6, 80);
+    bar.position.set(first.arms[0].end[0], first.arms[0].end[1], 0);
+    group.add(bar);
+  }
+  if (kind !== "dumbbells") return () => {};
+  const pair = [0, 1].map(() => {
+    const g = new Group();
+    g.add(alongZ(1.3, 14));
+    for (const z of [-6, 6]) {
+      const disc = alongZ(5.5, 4.5);
+      disc.position.z = z;
+      g.add(disc);
+    }
+    group.add(g);
+    return g;
+  });
+  return (s) => pair.forEach((g, i) => g.position.set(...s.arms[i].end));
+}
+
+/* Flèches le long du trajet des extrémités, pour chaque étape */
+function arrows(g, group) {
+  const material = new MeshBasicMaterial({ color: ARROW, transparent: true, opacity: 0.9, depthTest: false });
+  return g.steps.map((_, i) => {
+    const set = new Group();
+    const path = Array.from({ length: 17 }, (_, k) => skeleton(stepPose(g, i, k / 16)));
+    for (const name of g.trace) {
+      const pts = path.map((s) => vec(point(s, name)));
+      const curve = new CatmullRomCurve3(pts);
+      if (curve.getLength() < 10) continue;
+      set.add(new Mesh(new TubeGeometry(curve, 40, 0.8, 8), material));
+      const tip = new Mesh(new ConeGeometry(3, 7, 16), material);
+      const dir = curve.getTangent(1);
+      tip.position.copy(pts.at(-1)).addScaledVector(dir, 5);
+      tip.quaternion.setFromUnitVectors(UP, dir);
+      set.add(tip);
+    }
+    group.add(set);
+    return set;
+  });
+}
+
+/* Tous les points par lesquels passe le corps : ils fixent le cadrage */
+function extent(g) {
+  const points = [];
+  for (let ms = 0; ms < duration(g); ms += 100) {
+    const s = skeleton(frame(g, ms).pose);
+    for (const p of [s.head, s.pelvis, ...s.arms.map((l) => l.end), ...s.legs.flatMap((l) => [l.mid, l.toe])]) points.push(vec(p));
+  }
+  return points;
+}
+
+/* Monte la scène dans `canvas`. Renvoie draw(ms, avecFlèches) et dispose(). */
+export function createScene(canvas, g) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+
+  const scene = new Scene();
+  scene.background = new Color("#f5f5f4");
+  scene.add(new HemisphereLight("#ffffff", "#d6d3d1", 2.2));
+  const points = extent(g), box = new Box3().setFromPoints(points);
+  const center = box.getCenter(new Vector3()), radius = box.getSize(new Vector3()).length() / 2;
+  const sun = new DirectionalLight("#ffffff", 2.2);
+  sun.position.copy(center).add(new Vector3(60, 180, 90));
+  sun.target.position.copy(center);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, far: 500 });
+  scene.add(sun, sun.target);
+
+  const floor = new Mesh(new CircleGeometry(radius * 1.7, 64), new MeshStandardMaterial({ color: "#cfcac5", roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(center.x, 0, center.z);
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const camera = new PerspectiveCamera(32, 1, 1, 2000);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enablePan = false;
+  controls.maxPolarAngle = Math.PI / 2 - 0.02; // jamais sous le sol
+  controls.target.copy(center);
+
+  const body = new Group();
+  scene.add(body);
+  const pose = mannequin(body);
+  const moveProps = props(g.prop, body, skeleton(frame(g, 0).pose));
+  const paths = arrows(g, scene);
+
+  const resize = () => {
+    const { clientWidth: w, clientHeight: h } = canvas;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  const resetView = () => {
+    resize();
+    // Au plus près, tant que tous les points (et l'épaisseur du corps) restent visibles
+    const back = vec(g.view).normalize();
+    const right = new Vector3().crossVectors(UP, back).normalize(), top = new Vector3().crossVectors(back, right);
+    const tan = Math.tan((camera.fov * Math.PI) / 360);
+    const distance = Math.max(...points.map((p) => {
+      const d = p.clone().sub(center);
+      return d.dot(back) + Math.max((Math.abs(d.dot(top)) + 13) / tan, (Math.abs(d.dot(right)) + 13) / (tan * camera.aspect));
+    }));
+    camera.position.copy(center).addScaledVector(back, distance);
+    controls.minDistance = distance * 0.4;
+    controls.maxDistance = distance * 1.6;
+    controls.update();
+  };
+  resetView();
+  const watcher = new ResizeObserver(resize);
+  watcher.observe(canvas);
+
+  return {
+    resetView,
+    draw(ms, showArrows) {
+      const now = frame(g, ms), s = skeleton(now.pose);
+      pose(s);
+      moveProps(s);
+      paths.forEach((p, i) => { p.visible = showArrows && i === now.step; });
+      renderer.render(scene, camera);
+    },
+    dispose() {
+      watcher.disconnect();
+      controls.dispose();
+      scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
+      renderer.dispose();
+    },
+  };
+}

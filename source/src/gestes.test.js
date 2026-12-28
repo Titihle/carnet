@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { duration, findGeste, frame, GESTES, skeleton } from "./gestes.js";
+
+const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+
+describe("gestes animés", () => {
+  it.each(Object.entries(GESTES))("%s : membres de longueur constante, mains et pieds en place, rien sous le sol", (_, g) => {
+    for (let ms = 0; ms < duration(g); ms += 40) {
+      const { pose } = frame(g, ms);
+      const s = skeleton(pose);
+      for (const [limbs, a, b, targets] of [[s.arms, 20, 19, pose.hands], [s.legs, 29, 29, pose.feet]])
+        limbs.forEach((l, i) => {
+          expect(dist(l.from, l.mid)).toBeCloseTo(a, 3);
+          expect(dist(l.mid, l.end)).toBeCloseTo(b, 3);
+          expect(dist(l.end, targets[i])).toBeLessThan(1);
+        });
+      for (const p of [s.head, s.pelvis, ...s.arms.flatMap((l) => [l.mid, l.end]), ...s.legs.flatMap((l) => [l.mid, l.end, l.toe])]) {
+        expect(p.every(Number.isFinite)).toBe(true);
+        expect(p[1]).toBeGreaterThan(2);
+      }
+    }
+  });
+  it("reconnaît les noms des programmes, mais pas les variantes", () => {
+    expect(findGeste("DB Romanian Deadlift (RDL)")).toBe(GESTES.rdl);
+    expect(findGeste("Dead Bug")).toBe(GESTES.deadBug);
+    expect(findGeste("Kip swing (balancier)")).toBe(GESTES.kipSwing);
+    expect(findGeste("Squat cosaque (cossack squat)")).toBe(GESTES.cossackSquat);
+    expect(findGeste("Livre ouvert (open book)")).toBe(GESTES.openBook);
+    for (const n of ["DB Single Leg RDL", "Dead bug avec élastique", "Échauffement + kip swings", "90/90 + squat cosaque", "Rotation en fente + livre ouvert", ""])
+      expect(findGeste(n)).toBeNull();
+  });
+});

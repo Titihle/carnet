@@ -4,6 +4,17 @@ const ex = (id, name, reps, sets, rest, load, notes = "") => ({ id, name, reps, 
 
 const sessions = [
   {
+    name: "Gestes animés à essayer",
+    exercises: [
+      ex(1, "DB Romanian Deadlift (RDL)", "10-12", 3, "75 s", "16 kg", "Dos droit, léger flex genoux."),
+      ex(2, "Dead Bug", "10 par côté", 3, "45 s", "", "Bas du dos collé au sol."),
+      ex(3, "Kip swing (balancier)", "10-12", 4, "60 s", "poids du corps"),
+      ex(4, "Squat cosaque (cossack squat)", "6 par côté", 3, "60 s", "poids du corps"),
+      ex(5, "Livre ouvert (open book)", "8 par côté", 2, "30 s", ""),
+      ex(6, "Pigeon (fessiers et pyramidal)", "45 s par côté", 2, "30 s", ""),
+    ],
+  },
+  {
     name: "Exemple #1 : tirage",
     exercises: [
       ex(1, "Tractions", "6-8", 4, "2 min", "poids du corps", "Descente contrôlée sur 3 secondes."),
@@ -35,10 +46,10 @@ export const DEMO = __APERCU__
   ? {
       programs: [{ id: "demo", name: "Programme d'exemple", objectif: "", note: "", sessions, importedAt: 0 }],
       logs: [
-        log(4, 2, sessions[0], 20, "Bonnes sensations"),
-        log(3, 5, sessions[1], 24, ""),
-        log(2, 9, sessions[0], 18, ""),
-        log(1, 12, sessions[1], 20, "Reprise"),
+        log(4, 2, sessions[1], 20, "Bonnes sensations"),
+        log(3, 5, sessions[2], 24, ""),
+        log(2, 9, sessions[1], 18, ""),
+        log(1, 12, sessions[2], 20, "Reprise"),
       ],
     }
   : null;

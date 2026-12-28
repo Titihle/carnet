@@ -7,6 +7,7 @@ export const K = {
   logs: "wtrack-logs",
   active: "wtrack-active",
   settings: "wtrack-settings",
+  reports: "wtrack-signalements",
 };
 
 const memoire = new Map();
