@@ -15,6 +15,24 @@ const sessions = [
     ],
   },
   {
+    name: "Nouveaux gestes, premier lot",
+    exercises: [
+      ex(1, "BB Back Squat", "8", 4, "2 min", "60 kg"),
+      ex(2, "DB Reverse Lunges", "10 par jambe", 3, "75 s", "12 kg"),
+      ex(3, "Pallof Press (câble ou élastique)", "12 par côté", 3, "45 s", ""),
+      ex(4, "Planche Ventrale (coudes)", "45 s", 3, "45 s", ""),
+      ex(5, "Planche Latérale (coudes)", "30 s par côté", 3, "45 s", ""),
+      ex(6, "Bird Dog", "10 par côté", 3, "45 s", ""),
+      ex(7, "Chat-vache (cat-cow)", "10", 2, "30 s", ""),
+      ex(8, "Pont fessier", "15", 3, "45 s", ""),
+      ex(9, "Russian twist", "20", 3, "45 s", ""),
+      ex(10, "Hollow hold", "30 s", 3, "45 s", ""),
+      ex(11, "Hollow rocks", "15", 3, "45 s", ""),
+      ex(12, "Arch hold (superman)", "30 s", 3, "45 s", ""),
+      ex(13, "Hanging Leg Raises (ou Knee Raises)", "10", 3, "60 s", ""),
+    ],
+  },
+  {
     name: "Exemple #1 : tirage",
     exercises: [
       ex(1, "Tractions", "6-8", 4, "2 min", "poids du corps", "Descente contrôlée sur 3 secondes."),
@@ -46,10 +64,10 @@ export const DEMO = __APERCU__
   ? {
       programs: [{ id: "demo", name: "Programme d'exemple", objectif: "", note: "", sessions, importedAt: 0 }],
       logs: [
-        log(4, 2, sessions[1], 20, "Bonnes sensations"),
-        log(3, 5, sessions[2], 24, ""),
-        log(2, 9, sessions[1], 18, ""),
-        log(1, 12, sessions[2], 20, "Reprise"),
+        log(4, 2, sessions[2], 20, "Bonnes sensations"),
+        log(3, 5, sessions[3], 24, ""),
+        log(2, 9, sessions[2], 18, ""),
+        log(1, 12, sessions[3], 20, "Reprise"),
       ],
     }
   : null;

@@ -20,13 +20,21 @@ describe("gestes animés", () => {
       }
     }
   });
+  // Sans temps d'arrêt, toucher une étape afficherait la suivante
+  it("marque un arrêt à chaque étape", () => {
+    for (const g of Object.values(GESTES)) for (const s of g.steps) expect(s.hold).toBeGreaterThan(0);
+  });
   it("reconnaît les noms des programmes, mais pas les variantes", () => {
     expect(findGeste("DB Romanian Deadlift (RDL)")).toBe(GESTES.rdl);
     expect(findGeste("Dead Bug")).toBe(GESTES.deadBug);
     expect(findGeste("Kip swing (balancier)")).toBe(GESTES.kipSwing);
     expect(findGeste("Squat cosaque (cossack squat)")).toBe(GESTES.cossackSquat);
     expect(findGeste("Livre ouvert (open book)")).toBe(GESTES.openBook);
-    for (const n of ["DB Single Leg RDL", "Dead bug avec élastique", "Échauffement + kip swings", "90/90 + squat cosaque", "Rotation en fente + livre ouvert", ""])
+    expect(findGeste("BB Back Squat")).toBe(GESTES.backSquat);
+    expect(findGeste("Glute Bridge (option : lesté sur hanches)")).toBe(GESTES.gluteBridge);
+    expect(findGeste("Chat-vache (cat-cow)")).toBe(GESTES.catCow);
+    expect(findGeste("Pallof press à l'élastique")).toBe(GESTES.pallofPress);
+    for (const n of ["Pallof press avec pas latéraux", "Pont fessier une jambe", "Planche Ventrale lestée", "DB Single Leg RDL", "Dead bug avec élastique", "Échauffement + kip swings", "90/90 + squat cosaque", "Rotation en fente + livre ouvert", ""])
       expect(findGeste(n)).toBeNull();
   });
 });

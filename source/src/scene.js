@@ -8,10 +8,11 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { duration, frame, skeleton, stepPose } from "./gestes.js";
 
 const WOOD = "#d9b088", JOINT = "#b98a5e", SHIRT = "#1d4ed8", SHORTS = "#292524", METAL = "#57534e", ARROW = "#f59e0b";
+const BAND_ANCHOR = -62; // attache de l'élastique, à gauche
 const UP = new Vector3(0, 1, 0);
 const vec = (p) => new Vector3(...p);
 const point = (s, name) =>
-  name === "pelvis" ? s.pelvis : s[name.startsWith("hand") ? "arms" : "legs"][Number(name.at(-1))].end;
+  s[name] ?? s[name.startsWith("hand") ? "arms" : "legs"][Number(name.at(-1))].end;
 
 /* Place un objet de hauteur 1, orienté vers y, entre deux points */
 function stretch(mesh, a, b) {
@@ -89,7 +90,27 @@ function props(kind, group, first) {
     bar.position.set(first.arms[0].end[0], first.arms[0].end[1], 0);
     group.add(bar);
   }
-  if (kind !== "dumbbells") return () => {};
+  if (kind === "barbell") {
+    const g = new Group();
+    g.add(alongZ(1.3, 120));
+    for (const z of [-50, 50]) {
+      const disc = alongZ(15, 5);
+      disc.position.z = z;
+      g.add(disc);
+    }
+    group.add(g);
+    return (s) => g.position.copy(vec(s.arms[0].end)).lerp(vec(s.arms[1].end), 0.5);
+  }
+  if (kind === "band") {
+    const { end } = first.arms[0], anchor = new Vector3(BAND_ANCHOR, end[1], 5);
+    const post = new Mesh(new CylinderGeometry(2, 2, 110, 16), metal);
+    post.position.set(BAND_ANCHOR, 55, 5);
+    post.castShadow = true;
+    const band = new Mesh(new CylinderGeometry(0.9, 0.9, 1, 10), new MeshStandardMaterial({ color: "#dc2626" }));
+    group.add(post, band);
+    return (s) => stretch(band, anchor, vec(s.arms[1].end));
+  }
+  if (!kind?.endsWith("umbbells")) return () => {};
   const pair = [0, 1].map(() => {
     const g = new Group();
     g.add(alongZ(1.3, 14));
@@ -98,6 +119,7 @@ function props(kind, group, first) {
       disc.position.z = z;
       g.add(disc);
     }
+    if (kind === "sideDumbbells") g.rotation.y = Math.PI / 2;
     group.add(g);
     return g;
   });
@@ -133,6 +155,7 @@ function extent(g) {
     const s = skeleton(frame(g, ms).pose);
     for (const p of [s.head, s.pelvis, ...s.arms.map((l) => l.end), ...s.legs.flatMap((l) => [l.mid, l.toe])]) points.push(vec(p));
   }
+  if (g.prop === "band") points.push(new Vector3(BAND_ANCHOR, 85, 5));
   return points;
 }
 

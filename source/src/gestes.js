@@ -146,6 +146,127 @@ const openBook = (open) => {
   };
 };
 
+/* Squat barre sur le haut du dos : bassin, inclinaison du buste */
+const backSquat = (hip, torso) => {
+  const pelvis = [...hip, 0], neck = add(pelvis, tilt(torso), L.torso);
+  const bar = add(add(neck, tilt(torso - 90), 9), tilt(torso), -2);
+  return {
+    pelvis, back: tilt(torso), headUp: tilt(torso * 0.5), look: [1, 0, 0], shoulders: PROFILE, hips: PROFILE,
+    hands: pair(bar, 25), elbows: both([-0.3, -1, 0]),
+    feet: pair([0, 5], 11), knees: [[1, 0, 0.35], [1, 0, -0.35]], toes: [[1, -0.1, 0.35], [1, -0.1, -0.35]],
+  };
+};
+
+/* Fente arrière, une jambe puis l'autre, de 0 (debout) à 1 (genou près du sol) */
+const reverseLunge = (first, second) => {
+  const k = Math.max(first, second);
+  const pelvis = [-27 * k, 62.4 - 26.4 * k, 0], neck = add(pelvis, tilt(6 * k), L.torso);
+  const foot = (t, z) => [-57 * t, 5 + 7 * t + 8 * Math.sin(Math.PI * t), z];
+  const toe = (t) => [1 - 0.6 * t, -0.1 - 0.9 * t, 0];
+  return {
+    pelvis, back: tilt(6 * k), look: [1, 0, 0], shoulders: PROFILE, hips: PROFILE,
+    hands: pair([neck[0], neck[1] - ARM + 1], 17), elbows: both([-1, 0, 0]),
+    feet: [foot(first, HIP), foot(second, -HIP)], knees: both([1, -0.3, 0]), toes: [toe(first), toe(second)],
+  };
+};
+
+/* Pallof press, de face : 0 = mains contre la poitrine, 1 = bras tendus */
+const pallof = (press) => {
+  const pelvis = [0, 60, 0], neck = add(pelvis, [0, 1, 0], L.torso), hand = add(neck, [0, -11, 13 + 21 * press]);
+  return {
+    pelvis, back: [0, 1, 0], look: [0, 0, 1], shoulders: [1, 0, 0], hips: [1, 0, 0],
+    hands: [add(hand, [3, 0, 0]), add(hand, [-3, 0, 0])], elbows: [[1, -1, 0], [-1, -1, 0]],
+    feet: [[14, 5, 0], [-14, 5, 0]], knees: both([0, 0, 1]), toes: [[0.2, -0.1, 1], [-0.2, -0.1, 1]],
+  };
+};
+
+/* Planche sur les coudes : hauteur du bassin, les épaules et les coudes ne bougent pas */
+const plank = (height) => {
+  const neck = [-14, 23.5, 0];
+  const pelvis = [neck[0] + Math.sqrt(L.torso ** 2 - (neck[1] - height) ** 2), height, 0];
+  const foot = [pelvis[0] + Math.sqrt(LEG ** 2 - (height - 12) ** 2), 12];
+  return {
+    pelvis, back: sub(neck, pelvis), look: [-0.3, -1, 0], shoulders: PROFILE, hips: PROFILE,
+    hands: pair([neck[0] - L.forearm, 4], SHOULDER), elbows: both([1, -1, 0]),
+    feet: pair(foot, HIP), knees: both([0, -1, 0]), toes: both([-0.2, -1, 0]),
+  };
+};
+
+/* Planche latérale sur le coude, corps face au spectateur : hauteur du bassin */
+const sidePlank = (height) => {
+  const neck = [-30, 35.5, 0];
+  const pelvis = [neck[0] + Math.sqrt(L.torso ** 2 - (neck[1] - height) ** 2), height, 0];
+  const back = unit(sub(neck, pelvis)), up = [back[1], -back[0], 0];
+  const foot = (half, y) => {
+    const hip = add(pelvis, up, half);
+    return [hip[0] + Math.sqrt(LEG ** 2 - (hip[1] - y) ** 2), y, 0];
+  };
+  const low = add(neck, up, -SHOULDER);
+  return {
+    pelvis, back, look: [0, 0, 1], shoulders: up, hips: up,
+    hands: [add(add(pelvis, up, HIP + 7), back, 6), [low[0], 4, L.forearm]], elbows: [up, [0, -1, 0]],
+    feet: [foot(HIP, 13), foot(-HIP, 5)], knees: both([0, 0, 1]), toes: both([0.2, 0, 1]),
+  };
+};
+
+/* À quatre pattes, tête à gauche */
+const QUAD = { pelvis: [16, 34, 0], neck: [-18.85, 43, 0] };
+const quadruped = {
+  pelvis: QUAD.pelvis, back: sub(QUAD.neck, QUAD.pelvis), shoulders: PROFILE, hips: PROFILE,
+  hands: pair([QUAD.neck[0], 4.05], SHOULDER), elbows: both([1, 0, 0]),
+  feet: pair([45, 5], HIP), knees: both([0, -1, 0]), toes: both([1, -0.2, 0]),
+};
+
+/* Bird dog : un bras et la jambe opposée, puis l'inverse, de 0 à 1 (allongés) */
+const birdDog = (first, second) => {
+  const hand = (k, z) => add([QUAD.neck[0], QUAD.neck[1], z], tilt(180 + 92 * k), ARM - 0.05);
+  const foot = (k, z) => mix([45, 5, z], [16 + LEG - 0.2, 36, z], k);
+  return {
+    ...quadruped, look: [-0.4, -1, 0],
+    hands: [hand(first, SHOULDER), hand(second, -SHOULDER)], feet: [foot(second, HIP), foot(first, -HIP)],
+  };
+};
+
+/* Chat-vache : courbure du dos (positive = dos rond) et inclinaison de la tête */
+const catCow = (arch, head) => ({
+  ...quadruped, arch: [0, arch, 0], headUp: tilt(-90 + head), look: tilt(-180 + head),
+});
+
+/* Pont fessier : angle du buste, épaules et pieds fixes */
+const bridge = (angle) => {
+  const neck = [0, 9, 0], pelvis = add(neck, tilt(90 - angle), L.torso);
+  return {
+    pelvis, back: sub(neck, pelvis), headUp: [-1, 0, 0], look: [0, 1, 0], shoulders: PROFILE, hips: PROFILE,
+    hands: pair([37.7, 4], 20), elbows: both([0, 1, 0]),
+    feet: pair([60, 5], 8), knees: both([0, 1, 0]), toes: both([1, -0.1, 0]),
+  };
+};
+
+/* Russian twist, assis buste incliné : de -1 (un côté) à 1 (l'autre) */
+const russianTwist = (turn) => {
+  const pelvis = [0, 9, 0], back = tilt(-38), front = tilt(52), side = [0, 0, 1];
+  const facing = (deg) => add(front.map((v) => v * Math.cos(rad(deg))), side, Math.sin(rad(deg)));
+  const neck = add(pelvis, back, L.torso), across = facing(45 * turn + 90);
+  const hand = add(add(neck, back, -16), facing(68 * turn), 25);
+  return {
+    pelvis, back, headUp: tilt(-20), look: facing(45 * turn), shoulders: across, hips: PROFILE,
+    hands: [add(hand, across, 3), add(hand, across, -3)], elbows: both([0, -1, 0]),
+    feet: pair([42, 12], HIP), knees: both([0, 1, 0]), toes: both([1, 0.5, 0]),
+  };
+};
+
+/* Allongé, tête à gauche : angles du buste, des jambes et des bras au-dessus du
+   sol. `belly` : -1 sur le ventre, 1 sur le dos. */
+const lying = (belly) => (torso, legs, arms, arch) => {
+  const pelvis = [0, 11, 0], back = tilt(-90 + torso), neck = add(pelvis, back, L.torso);
+  const foot = add(pelvis, tilt(90 - legs), LEG - 0.1);
+  return {
+    pelvis, back, arch: [0, arch, 0], look: tilt(torso + (belly > 0 ? 0 : 180)), shoulders: PROFILE, hips: PROFILE,
+    hands: pair(add(neck, tilt(-90 + arms), ARM - 0.1), SHOULDER), elbows: both([0, belly, 0]),
+    feet: pair(foot, HIP), knees: both([0, belly, 0]), toes: both(tilt(90 - legs - belly * 25)),
+  };
+};
+
 /* `view` : d'où regarde la caméra. `trace` : extrémités dont le trajet est fléché. */
 export const GESTES = {
   rdl: {
@@ -201,6 +322,140 @@ export const GESTES = {
       { at: [1], move: 2400, hold: 1200, text: "Ouvre le bras du dessus vers l'arrière. La poitrine et le regard suivent." },
     ],
     tip: "Les genoux restent collés : c'est le haut du dos qui tourne.",
+  },
+  backSquat: {
+    title: "Back squat (barre sur le dos)",
+    names: ["back squat"],
+    build: backSquat, view: [1, 0.2, 0.9], trace: ["pelvis"], prop: "barbell",
+    steps: [
+      { at: [[0, 61.5], 4], move: 1300, hold: 500, text: "Debout, barre posée sur le haut du dos, pieds largeur d'épaules." },
+      { at: [[-15, 33], 36], move: 1800, hold: 500, text: "Fesses en arrière et vers le bas, genoux dans l'axe des pieds." },
+    ],
+    tip: "Les talons restent au sol et le dos reste droit.",
+  },
+  reverseLunge: {
+    title: "Fente arrière",
+    names: ["reverse lunges", "reverse lunge", "fente arriere", "fentes arriere"],
+    build: reverseLunge, view: [0.45, 0.2, 1], trace: ["foot0", "foot1"], prop: "sideDumbbells",
+    steps: [
+      { at: [0, 0], move: 1300, hold: 300, text: "Debout, un haltère dans chaque main." },
+      { at: [1, 0], move: 1500, hold: 500, text: "Recule un pied et descends, genou arrière près du sol." },
+      { at: [0, 0], move: 1300, hold: 300, text: "Pousse dans le talon avant pour revenir debout." },
+      { at: [0, 1], move: 1500, hold: 500, text: "Même chose avec l'autre jambe." },
+    ],
+    tip: "Le buste reste droit et le genou avant au-dessus du pied.",
+  },
+  pallofPress: {
+    title: "Pallof press",
+    names: ["pallof press", "pallof press a l elastique"],
+    build: pallof, view: [1, 0.75, 0.75], trace: ["hand0"], prop: "band",
+    steps: [
+      { at: [0], move: 1300, hold: 600, text: "De profil au point d'attache, mains contre la poitrine." },
+      { at: [1], move: 1500, hold: 1000, text: "Tends les bras droit devant toi, puis tiens." },
+    ],
+    tip: "L'élastique cherche à te faire tourner : résiste, le buste ne bouge pas.",
+  },
+  plank: {
+    title: "Planche sur les coudes",
+    names: ["planche ventrale"],
+    build: plank, view: [0.3, 0.3, 1], trace: ["pelvis"],
+    steps: [
+      { at: [10], move: 1200, hold: 500, text: "À plat ventre, coudes sous les épaules, orteils au sol." },
+      { at: [19.1], move: 1300, hold: 2500, text: "Monte le bassin : tête, dos et jambes sur une seule ligne. Tiens." },
+    ],
+    tip: "Serre les abdos et les fessiers : le bassin ne tombe pas et ne monte pas.",
+  },
+  sidePlank: {
+    title: "Planche latérale",
+    names: ["planche laterale"],
+    build: sidePlank, view: [0.15, 0.35, 1], trace: ["pelvis"],
+    steps: [
+      { at: [14], move: 1200, hold: 500, text: "Sur le côté, coude sous l'épaule, pieds l'un sur l'autre." },
+      { at: [25.7], move: 1300, hold: 2500, text: "Monte le bassin jusqu'à aligner tête, hanches et pieds. Tiens." },
+    ],
+    tip: "Le bassin ne redescend pas et le buste ne bascule pas en avant.",
+  },
+  birdDog: {
+    title: "Bird dog",
+    names: ["bird dog"],
+    build: birdDog, view: [0.3, 0.35, 1], trace: ["hand0", "hand1", "foot0", "foot1"],
+    steps: [
+      { at: [0, 0], move: 1300, hold: 400, text: "À quatre pattes, mains sous les épaules, genoux sous les hanches." },
+      { at: [1, 0], move: 1600, hold: 900, text: "Tends un bras devant et la jambe opposée derrière." },
+      { at: [0, 0], move: 1300, hold: 400, text: "Reviens à quatre pattes en gardant l'équilibre." },
+      { at: [0, 1], move: 1600, hold: 900, text: "Même chose avec l'autre bras et l'autre jambe." },
+    ],
+    tip: "Le dos reste plat et les hanches ne tournent pas.",
+  },
+  catCow: {
+    title: "Chat-vache",
+    names: ["chat vache", "cat cow"],
+    build: catCow, view: [0.2, 0.2, 1], trace: ["bend", "head"],
+    steps: [
+      { at: [7, -50], move: 2000, hold: 600, text: "Chat : arrondis le dos vers le plafond, menton vers la poitrine." },
+      { at: [-5, 40], move: 2000, hold: 600, text: "Vache : creuse le dos, ouvre la poitrine, regarde devant." },
+    ],
+    tip: "Bouge lentement, bras tendus : c'est la colonne qui travaille.",
+  },
+  gluteBridge: {
+    title: "Pont fessier",
+    names: ["glute bridge", "pont fessier"],
+    build: bridge, view: [0.3, 0.3, 1], trace: ["pelvis"],
+    steps: [
+      { at: [0], move: 1300, hold: 400, text: "Sur le dos, genoux pliés, pieds à plat, bras le long du corps." },
+      { at: [22.6], move: 1300, hold: 900, text: "Pousse dans les talons et monte le bassin : épaules, hanches et genoux alignés." },
+    ],
+    tip: "Serre les fessiers en haut, sans cambrer le bas du dos.",
+  },
+  russianTwist: {
+    title: "Russian twist",
+    names: ["russian twist", "russian twists"],
+    build: russianTwist, view: [1, 0.45, 0.6], trace: ["hand0"],
+    steps: [
+      { at: [1], move: 1500, hold: 300, text: "Assis, buste incliné en arrière. Tourne le buste d'un côté." },
+      { at: [-1], move: 1500, hold: 300, text: "Puis de l'autre, sans arrondir le dos." },
+    ],
+    tip: "Ce sont les épaules qui tournent, pas seulement les bras.",
+  },
+  hollowHold: {
+    title: "Hollow hold (corps creux)",
+    names: ["hollow hold"],
+    build: lying(1), view: [0.3, 0.3, 1], trace: ["hand0", "foot0"],
+    steps: [
+      { at: [0, 0, 0, 0], move: 1300, hold: 500, text: "Sur le dos, bras tendus derrière la tête, jambes tendues." },
+      { at: [20, 16, 32, -2], move: 1400, hold: 2500, text: "Décolle les épaules et les jambes. Tiens." },
+    ],
+    tip: "Le bas du dos reste collé au sol. Sinon, monte un peu plus les jambes.",
+  },
+  hollowRocks: {
+    title: "Hollow rocks (balancements)",
+    names: ["hollow rocks", "hollow rock"],
+    build: lying(1), view: [0.3, 0.3, 1], trace: ["hand0", "foot0"],
+    steps: [
+      { at: [8, 28, 20, -2], move: 800, hold: 100, text: "En position creuse, bascule vers les épaules : les pieds montent." },
+      { at: [32, 4, 44, -2], move: 800, hold: 100, text: "Puis bascule vers les fesses : les épaules montent." },
+    ],
+    tip: "Le corps se balance d'un bloc, sa forme ne change pas.",
+  },
+  archHold: {
+    title: "Arch hold (superman)",
+    names: ["arch hold", "superman"],
+    build: lying(-1), view: [0.3, 0.3, 1], trace: ["hand0", "foot0"],
+    steps: [
+      { at: [0, 0, 0, 0], move: 1300, hold: 500, text: "À plat ventre, bras tendus devant, jambes tendues." },
+      { at: [18, 14, 24, -2], move: 1400, hold: 2500, text: "Décolle la poitrine, les bras et les jambes. Tiens." },
+    ],
+    tip: "Regarde le sol pour garder la nuque longue, et serre les fessiers.",
+  },
+  hangingLegRaise: {
+    title: "Relevés de jambes suspendu",
+    names: ["hanging leg raises", "hanging leg raise", "releves de jambes suspendu"],
+    build: kip, view: [0.5, 0.05, 1], trace: ["foot0"], prop: "bar",
+    steps: [
+      { at: [0, 0, 2, 0], move: 1600, hold: 400, text: "Suspendu à la barre, bras et jambes tendus." },
+      { at: [-7, -12, 88, -2], move: 1400, hold: 500, text: "Monte les jambes tendues jusqu'à l'horizontale, sans élan." },
+    ],
+    tip: "Redescends lentement pour ne pas te balancer.",
   },
 };
 
