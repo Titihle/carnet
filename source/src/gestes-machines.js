@@ -2,7 +2,7 @@
 import { ARM, HIP, L, LEG, PROFILE, SHOULDER, add, both, pair, rad, tilt, unit, via } from "./squelette.js";
 import { box, rod } from "./gestes-maison.js";
 
-const UP = [0, 1, 0], DOWN = [0, -1, 0], FRONT = [0, 0, 1], RIGHT = [1, 0, 0];
+const UP = [0, 1, 0], FRONT = [0, 0, 1], RIGHT = [1, 0, 0];
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const mirrorX = ([x, y, z]) => [[x, y, z], [-x, y, z]];
 const mirrorZ = ([x, y, z]) => [[x, y, z], [x, y, -z]];
