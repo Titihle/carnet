@@ -13,7 +13,7 @@ import {
 } from "./sauvegarde.js";
 import { listSnapshots, takeSnapshot } from "./instantanes.js";
 import { appendSessions, compareSessions, findProgram, parseProgram } from "./programme.js";
-import { useBackButton, useBackHandler } from "./retour.js";
+import { useBackButton, useBackHandler, useScrollLock, useScrollMemory } from "./retour.js";
 import { addReport, clearReports, listReports, reportsText } from "./signalements.js";
 import { findGestes } from "./gestes.js";
 import { DEMO } from "./demo.js";
@@ -240,6 +240,7 @@ const Eyebrow = ({ children, className = "" }) => (
 
 function Sheet({ onClose, children }) {
   useBackHandler(onClose);
+  useScrollLock();
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
       <div
@@ -397,6 +398,9 @@ function Confirm({ title, detail, confirmLabel, danger, onConfirm, onClose }) {
 /* ============================================================
    APPLICATION
    ============================================================ */
+// Profondeur des écrans : liste, puis ce qu'on ouvre depuis elle (1 par défaut)
+const SCREEN_DEPTH = { list: 0, preview: 2, editSession: 3 };
+
 export default function App() {
   const [tab, setTab] = useState("programs");
   const [programs, setPrograms] = useState([]);
@@ -434,6 +438,8 @@ export default function App() {
     setTab("programs"); setView({ name: "list" }); setHistView({ name: "list" });
   };
   useBackButton(tab !== "programs" || view.name !== "list" || !!confirm, goHome);
+  const inner = tab === "programs" ? view : tab === "history" ? histView : { name: "list", sessionId: active?.id };
+  useScrollMemory([tab, inner.name, inner.programId, inner.sessionIdx, inner.logId, inner.sessionId].join("/"), tab, SCREEN_DEPTH[inner.name] ?? 1);
 
   const persist = (key, val) => {
     const ok = writeKey(key, val);
