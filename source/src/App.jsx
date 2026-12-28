@@ -12,7 +12,7 @@ import {
   backupFileName, buildBackup, countLabel, logsLostByReplace, mergeBackup, parseBackup, plural, updatePrograms,
 } from "./sauvegarde.js";
 import { listSnapshots, takeSnapshot } from "./instantanes.js";
-import { appendSessions, compareSessions, parseProgram } from "./programme.js";
+import { appendSessions, compareSessions, findProgram, parseProgram } from "./programme.js";
 import { useBackButton, useBackHandler } from "./retour.js";
 import { addReport, clearReports, listReports, reportsText } from "./signalements.js";
 import { findGestes } from "./gestes.js";
@@ -295,11 +295,11 @@ function DoubtForm({ name }) {
 
 /* « Voir le geste » si une animation existe, sinon de quoi la demander. Un
    enchaînement (« 90/90 + squat cosaque ») montre un geste à la fois. */
-function GesteLink({ name }) {
+function GesteLink({ name, notes }) {
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(0);
   const [asked, setAsked] = useState(() => listReports().some((r) => r.type === "request" && r.exercise === name));
-  const gestes = findGestes(name);
+  const gestes = findGestes(name, notes);
   if (!gestes.length)
     return (
       <button onClick={() => setAsked(addReport({ type: "request", exercise: name }))} disabled={asked}
@@ -316,10 +316,10 @@ function GesteLink({ name }) {
       {open && (
         <Sheet onClose={() => setOpen(false)}>
           {gestes.length > 1 && (
-            <div className="mb-3 flex gap-2">
+            <div className="mb-3 flex flex-wrap gap-2">
               {gestes.map((g, i) => (
                 <button key={g.title} onClick={() => setShown(i)} aria-pressed={i === shown}
-                  className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold ${i === shown ? "bg-stone-900 text-white" : "bg-stone-100 text-stone-700"}`}>
+                  className={`min-w-[30%] flex-1 rounded-lg px-2 py-2 text-xs font-semibold ${i === shown ? "bg-stone-900 text-white" : "bg-stone-100 text-stone-700"}`}>
                   {g.title}
                 </button>
               ))}
@@ -804,7 +804,8 @@ function ImportScreen({ programs, pasted, savePrograms, back, apiKey, openSettin
   const parsed = mode === "excel" ? excelParsed : aiResult;
   const hasSessions = !!parsed && parsed.sessions.length > 0;
   const nbEx = hasSessions ? parsed.sessions.reduce((a, s) => a + s.exercises.length, 0) : 0;
-  const finalName = (nameTouched ? name : (parsed?.suggestedName || "")).trim();
+  const suggestedName = hasSessions ? findProgram(programs, parsed.sessions)?.name || parsed.suggestedName || "" : "";
+  const finalName = (nameTouched ? name : suggestedName).trim();
   const existing = finalName
     ? programs.find((p) => p.name.toLowerCase() === finalName.toLowerCase())
     : null;
@@ -956,6 +957,11 @@ function ImportScreen({ programs, pasted, savePrograms, back, apiKey, openSettin
                 {parsed.warnings.length} ligne{parsed.warnings.length > 1 ? "s" : ""} non reconnue{parsed.warnings.length > 1 ? "s" : ""} (ignorée{parsed.warnings.length > 1 ? "s" : ""}).
               </p>
             )}
+            {parsed.cutAt && (
+              <p className="mt-2 text-sm font-semibold text-red-600">
+                Le texte s'arrête à « {parsed.cutAt} » : la fin s'est sans doute perdue pendant la copie. Recopie le bloc en entier avant d'enregistrer.
+              </p>
+            )}
             {parsed.withoutSets > 0 && (
               <p className="mt-2 text-xs text-amber-700">
                 Nombre de séries illisible pour {plural(parsed.withoutSets, "exercice")} : 1 série par défaut.
@@ -970,7 +976,7 @@ function ImportScreen({ programs, pasted, savePrograms, back, apiKey, openSettin
 
           <label className="mt-4 block text-sm font-semibold text-stone-700">Nom du programme</label>
           <input
-            value={nameTouched ? name : (parsed?.suggestedName || "")}
+            value={nameTouched ? name : suggestedName}
             onChange={(e) => { setName(e.target.value); setNameTouched(true); }}
             placeholder="Ex. Bar Muscle Up"
             className="mt-1 w-full rounded-xl border border-stone-300 bg-white p-3 text-base"
@@ -1393,7 +1399,7 @@ function SessionPreview({ program, session, sessionIdx, logs, back, onStart, onE
                   </div>
                   {ex.notes && <p className="mt-1.5 text-sm text-stone-600">{ex.notes}</p>}
                   <div className="mt-1.5 flex flex-wrap items-center gap-3">
-                    <GesteLink name={ex.name} />
+                    <GesteLink name={ex.name} notes={ex.notes} />
                     {ex.video && (
                       <a href={ex.video} target="_blank" rel="noreferrer"
                         className="flex items-center gap-1 text-sm font-semibold text-blue-700">
@@ -1860,7 +1866,7 @@ function ExerciseCard({ ex, idx, total, open, setOpen, logs, toggleSet, setField
         <div className="border-t border-stone-100 px-4 pb-4">
           {ex.notes && <p className="mt-3 text-sm text-stone-600">{ex.notes}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <GesteLink name={ex.name} />
+            <GesteLink name={ex.name} notes={ex.notes} />
             {ex.video && (
               <a href={ex.video} target="_blank" rel="noreferrer"
                 className="flex items-center gap-1 text-sm font-semibold text-blue-700">

@@ -1,4 +1,5 @@
 /* Carnet fictif, affiché uniquement dans l'aperçu (npm run build:apercu). */
+import { ETIREMENTS } from "./gestes-etirements.js";
 import { MAISON } from "./gestes-maison.js";
 import { TENNIS } from "./gestes-tennis.js";
 const DAY = 86400000;
@@ -75,6 +76,14 @@ const sessions = [
   },
   { name: "Exos maison, tous les gestes", exercises: Object.values(MAISON).map((g, i) => ex(i + 1, g.title, "", 2, "", "")) },
   { name: "Tennis new, tous les gestes", exercises: Object.values(TENNIS).map((g, i) => ex(i + 1, g.title, "", 2, "", "")) },
+  {
+    name: "Étirements groupés",
+    exercises: [
+      ex(1, "Stretching", "30-40 s par position", 2, "", "", "Pectoraux, triceps, épaules, poignets et avant-bras."),
+      ex(2, "Étirements", "30 s par position", 2, "", "", "Adducteurs, psoas, fessiers, mollets."),
+      ...Object.values(ETIREMENTS).map((g, i) => ex(i + 3, g.title, "", 2, "", "")),
+    ],
+  },
   {
     name: "Exemple #1 : tirage",
     exercises: [

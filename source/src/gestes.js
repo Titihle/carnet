@@ -1,4 +1,5 @@
 /* Catalogue des gestes animés et déroulé de leurs étapes. */
+import { ETIREMENTS } from "./gestes-etirements.js";
 import { MAISON } from "./gestes-maison.js";
 import { MOBILITE } from "./gestes-mobilite.js";
 import { RENFORCEMENT } from "./gestes-renfo.js";
@@ -6,7 +7,7 @@ import { TENNIS } from "./gestes-tennis.js";
 import { SOURCES } from "./sources.js";
 
 export { skeleton } from "./squelette.js";
-export const GESTES = { ...RENFORCEMENT, ...MOBILITE, ...MAISON, ...TENNIS };
+export const GESTES = { ...RENFORCEMENT, ...MOBILITE, ...MAISON, ...TENNIS, ...ETIREMENTS };
 for (const [id, g] of Object.entries(GESTES)) g.source = SOURCES[id];
 
 /* ---------- Déroulé ---------- */
@@ -60,11 +61,27 @@ const GROUPES = {
   "circuit explosif court": ["boxJump", "rotationalThrow", "sprint"],
 };
 
+/* Étirements groupés sur une ligne : le muscle cité dans les explications donne
+   la position. */
+const ETIREMENT = /^(stretching|etirements?)( (et )?(retour au calme|recuperation))?$/;
+const MUSCLES = [
+  [/pectoraux/, "pecWall"], [/dorsaux/, "latStretch"], [/triceps/, "tricepsStretch"], [/biceps/, "bicepsWall"],
+  [/epaules|deltoides/, "crossArm"], [/trapezes|nuque/, "neckTilt"], [/avant bras|poignets/, "forearm"],
+  [/quadriceps/, "quadStretch"], [/ischio|chaine posterieure/, "hamstringChair"], [/fessiers/, "figureFour"],
+  [/hanches?|psoas/, "psoas"], [/adducteurs/, "frog"], [/mollets/, "calfStraight"], [/abdominaux/, "cobra"], [/obliques/, "sideBend"],
+];
+function stretches(notes) {
+  const text = normalize(notes);
+  return MUSCLES.map(([muscle, id]) => [text.search(muscle), id])
+    .filter(([at]) => at >= 0).sort((a, b) => a[0] - b[0]).map(([, id]) => GESTES[id]);
+}
+
 /* « Superset : écarté + pull-over » : un geste par exercice de l'enchaînement,
    à condition de tous les connaître. */
-export function findGestes(name) {
+export function findGestes(name, notes = "") {
   const one = findGeste(name);
   if (one) return [one];
+  if (ETIREMENT.test(normalize(name))) return stretches(notes);
   const group = GROUPES[normalize(name)];
   if (group) return group.map((id) => GESTES[id]);
   const all = String(name).replace(/^\s*(finisher )?superset[^:]*:/i, "").split("+").map(findGeste);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendSessions, compareSessions, parseProgram } from "./programme.js";
+import { appendSessions, compareSessions, findProgram, parseProgram } from "./programme.js";
 
 const rows = [
   ["Objectif", "Programme de 2 séances"],
@@ -34,12 +34,22 @@ describe("lecture du bloc collé", () => {
   });
 });
 
+it("signale un texte coupé pendant la copie", () => {
+  expect(parseProgram(block("\t")).cutAt).toBe("");
+  expect(parseProgram("Nom de la séance\tA\n1\tSquat\tDos droit\t10\t3\n2\tSuperset: Curl + Overhead Ex").cutAt).toBe("Superset: Curl + Overhead Ex");
+});
+
 describe("ajout à un programme existant", () => {
   const s = (name, reps = "10") => ({ name, exercises: [{ id: 1, name: "Squat", notes: "", reps, sets: 3, rest: "", load: "", video: null }] });
   it("ne recolle pas ce qui est déjà là, même avec des noms répétés", () => {
     const weeks = [s("J1"), s("J2"), s("J1", "12"), s("J2")];
     expect(compareSessions(weeks, weeks)).toEqual({ added: [], changed: [], same: 4 });
     expect(compareSessions(weeks, [...weeks, s("J1", "15")])).toMatchObject({ added: [s("J1", "15")], changed: [], same: 4 });
+  });
+  it("retrouve le programme qui contient déjà ces séances", () => {
+    const programs = [{ name: "X", sessions: [s("A")] }, { name: "Y", sessions: [s("A"), s("B")] }];
+    expect(findProgram(programs, [s("b", "12")]).name).toBe("Y");
+    expect(findProgram(programs, [s("A"), s("C")])).toBeUndefined();
   });
   it("traite un tiret seul comme une cellule vide", () => {
     const dash = s("J1");

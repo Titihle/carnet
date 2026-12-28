@@ -110,4 +110,10 @@ export const SOURCES = {
   boxJump: ["Breaking Muscle", "https://breakingmuscle.com/fitness/proper-plyometrics-how-to-box-jump-vertical-jump-and-broad-jump-correctly"],
   verticalJump: ["Breaking Muscle", "https://breakingmuscle.com/fitness/proper-plyometrics-how-to-box-jump-vertical-jump-and-broad-jump-correctly"],
   broadJump: ["Breaking Muscle", "https://breakingmuscle.com/fitness/proper-plyometrics-how-to-box-jump-vertical-jump-and-broad-jump-correctly"],
+  crossArm: ["AAOS", "https://www.orthoinfo.org/recovery/rotator-cuff-and-shoulder-conditioning-program"],
+  tricepsStretch: ["ACE", "https://www.acefitness.org/resources/everyone/exercise-library/174/overhead-triceps-stretch/"],
+  bicepsWall: ["Healthline", "https://www.healthline.com/health/bicep-stretch"],
+  forearm: ["Cleveland Clinic", "https://health.clevelandclinic.org/tennis-elbow-exercises"],
+  figureFour: ["Hinge Health", "https://www.hingehealth.com/gb/en/resources/articles/figure-four/"],
+  cobra: ["ACE", "https://www.acefitness.org/resources/everyone/exercise-library/16/cobra/"],
 };

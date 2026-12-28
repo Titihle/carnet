@@ -133,7 +133,7 @@ function props(kind, group, first) {
 }
 
 /* Objets décrits par la position elle-même : banc, mur, bâton, sangle, haltère… */
-const GEAR = { wall: "#d6d3d1", wood: "#a8794f", metal: METAL, band: "#dc2626", ball: "#b91c1c", iron: "#292524" };
+const GEAR = { wall: "#d6d3d1", wood: "#a8794f", metal: METAL, band: "#dc2626", ball: "#b91c1c", iron: "#292524", skin: WOOD };
 const cylinder = (r, h) => new CylinderGeometry(r, r, h, 24);
 /* Pièces d'un objet qui suit une main : géométrie et hauteur le long de son axe */
 const PARTS = {
@@ -199,7 +199,8 @@ function extent(g) {
       if (o.kind === "box" && o.color !== "wall")
         for (const k of [1, -1]) for (const j of [1, -1]) points.push(add3(o.at, [(k * o.size[0]) / 2 - k * 8, -o.size[1] / 2, (j * o.size[2]) / 2 - j * 8]));
     }
-    for (const p of [s.head, s.pelvis, ...s.arms.map((l) => l.end), ...s.legs.flatMap((l) => [l.mid, l.toe])]) points.push(vec(p));
+    const legs = g.closeUp ? [] : s.legs.flatMap((l) => [l.mid, l.toe]); // plan rapproché : buste et bras
+    for (const p of [s.head, s.pelvis, ...s.arms.map((l) => l.end), ...legs]) points.push(vec(p));
   }
   if (g.prop === "band") points.push(new Vector3(BAND_ANCHOR, 85, 5));
   return points;

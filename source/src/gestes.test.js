@@ -31,6 +31,13 @@ describe("gestes animés", () => {
     expect(findGestes("Circuit explosif court")).toEqual([GESTES.boxJump, GESTES.rotationalThrow, GESTES.sprint]);
     expect(findGestes("Échauffement + kip swings")).toEqual([]);
   });
+  it("montre les étirements cités dans les explications, dans l'ordre", () => {
+    expect(findGestes("Stretching", "Deltoïdes (bras croisé devant la poitrine), nuque et trapèzes, fléchisseurs de hanches, abdominaux (position du cobra), obliques."))
+      .toEqual(["crossArm", "neckTilt", "psoas", "cobra", "sideBend"].map((id) => GESTES[id]));
+    expect(findGestes("Étirements & récupération", "Chaîne postérieure, hanches, épaules et avant-bras. Bien s'hydrater."))
+      .toEqual(["hamstringChair", "psoas", "crossArm", "forearm"].map((id) => GESTES[id]));
+    expect(findGestes("Échauffement", "Pectoraux")).toEqual([]);
+  });
   it("n'attribue une source qu'à des gestes qui existent", () => {
     expect(Object.keys(SOURCES).filter((id) => !GESTES[id])).toEqual([]);
   });

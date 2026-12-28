@@ -23,7 +23,7 @@ function toRows(text) {
 }
 
 export function parseProgram(text) {
-  const out = { objectif: "", note: "", sessions: [], warnings: [], withoutSets: 0, glued: false };
+  const out = { objectif: "", note: "", sessions: [], warnings: [], withoutSets: 0, glued: false, cutAt: "" };
   let cur = null;
   const push = () => { if (cur && cur.exercises.length) out.sessions.push(cur); cur = null; };
   for (const row of toRows(text)) {
@@ -57,11 +57,18 @@ export function parseProgram(text) {
     if (c0) out.warnings.push(c0.slice(0, 40));
   }
   push();
+  // Une copie coupée se voit à sa dernière ligne : un nom d'exercice, puis plus rien
+  const last = out.sessions.at(-1)?.exercises.at(-1);
+  if (last && !last.notes && !last.reps && !last.rest && !last.load) out.cutAt = last.name;
   // Nom suggéré : préfixe commun avant « # » (ex. « BMU #1 » → « BMU »)
   const prefixes = out.sessions.map((s) => (s.name.split("#")[0] || "").trim()).filter(Boolean);
   out.suggestedName = prefixes.length && prefixes.every((p) => p === prefixes[0]) ? prefixes[0] : "";
   return out;
 }
+
+/* Programme du carnet qui contient déjà toutes les séances collées */
+export const findProgram = (programs, sessions) =>
+  programs.find((p) => sessions.every((s) => p.sessions.some((o) => nameKey(o) === nameKey(s))));
 
 const nameKey = (s) => s.name.trim().toLowerCase();
 const cell = (v) => String(v ?? "").trim().replace(/^[—–-]$/, ""); // un tiret seul = cellule vide
