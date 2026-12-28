@@ -72,7 +72,7 @@ const legCurl = (angle) => {
 
 /* ---------- Pompes, planche, dips ---------- */
 /* Corps droit des épaules aux pieds : hauteur des épaules, des pieds et des mains */
-const pushup = (shoulder, feet, floor, handX) => {
+export const pushup = (shoulder, feet, floor, handX) => {
   const foot = [58, feet, 0], reachX = 93.9, neck = [58 - Math.sqrt(reachX ** 2 - (shoulder - feet) ** 2), shoulder, 0];
   const back = unit(sub(neck, foot)), pelvis = add(neck, back, -L.torso);
   return {
@@ -590,7 +590,7 @@ export const MAISON = {
   },
   shrug: {
     title: "Haussement d'épaules",
-    names: ["shrug"],
+    names: ["haussements d epaules halteres ou barre", "shrug"],
     build: shrug, view: [0.3, 0.12, 1], trace: ["hand0", "hand1"], small: 5,
     steps: [
       { at: [0], move: 1900, hold: 300, text: "Debout, haltères le long du corps, bras tendus." },

@@ -1,5 +1,7 @@
 /* Catalogue des gestes animés et déroulé de leurs étapes. */
+import { ECHAUFFEMENT } from "./gestes-echauffement.js";
 import { ETIREMENTS } from "./gestes-etirements.js";
+import { MACHINES } from "./gestes-machines.js";
 import { MAISON } from "./gestes-maison.js";
 import { MOBILITE } from "./gestes-mobilite.js";
 import { RENFORCEMENT } from "./gestes-renfo.js";
@@ -7,7 +9,7 @@ import { TENNIS } from "./gestes-tennis.js";
 import { SOURCES } from "./sources.js";
 
 export { skeleton } from "./squelette.js";
-export const GESTES = { ...RENFORCEMENT, ...MOBILITE, ...MAISON, ...TENNIS, ...ETIREMENTS };
+export const GESTES = { ...RENFORCEMENT, ...MOBILITE, ...MAISON, ...TENNIS, ...ETIREMENTS, ...ECHAUFFEMENT, ...MACHINES };
 for (const [id, g] of Object.entries(GESTES)) g.source = SOURCES[id];
 
 /* ---------- Déroulé ---------- */
@@ -37,10 +39,11 @@ export function frame(g, ms) {
 
 /* « DB Romanian Deadlift (RDL) » → « romanian deadlift ». Seule une correspondance
    exacte est acceptée : mieux vaut aucun geste que celui d'une variante. */
+const plain = (text) =>
+  String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9()]+/g, " ").trim();
 const normalize = (name) =>
-  String(name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/\([^)]*\)/g, " ").replace(/^\s*(db|kb|dumbbell)\s+/, "")
-    .replace(/[^a-z0-9]+/g, " ").trim();
+  plain(name).replace(/\([^)]*\)/g, " ").replace(/[()]/g, " ").replace(/ exercice complementaire$/, "")
+    .replace(/^\s*(db|kb|dumbbell)\s+/, "").replace(/ +/g, " ").trim();
 
 export function findGeste(name) {
   const n = normalize(name);
@@ -57,31 +60,47 @@ const GROUPES = {
   "contraste a squat lourd sauts verticaux": ["backSquat", "verticalJump"],
   "contraste b traction lestee lancer poitrine": ["pullUp", "chestThrow"],
   "accelerations 10 15 m avec split step": ["splitStep", "sprint"],
+  "extensions de poignet pronation supination": ["wristExtension", "pronation"],
+  "re test des 3 tests de la seance 1": ["kneeToWall", "seatedTurn", "handsBehind"],
+  "routine express 8 min": ["catCow", "lungeOpen", "openBook", "dislocate", "cossackSquat", "kneeToWall"],
   "tests chiffres": ["verticalJump", "broadJump", "rotationalThrow"],
   "circuit explosif court": ["boxJump", "rotationalThrow", "sprint"],
 };
 
-/* Étirements groupés sur une ligne : le muscle cité dans les explications donne
-   la position. */
+/* Lignes groupées dont le détail est dans les explications : étirements par muscle,
+   échauffements par mouvement. */
 const ETIREMENT = /^(stretching|etirements?)( (et )?(retour au calme|recuperation))?$/;
 const MUSCLES = [
-  [/pectoraux/, "pecWall"], [/dorsaux/, "latStretch"], [/triceps/, "tricepsStretch"], [/biceps/, "bicepsWall"],
+  [/pectoraux/, "pecWall"], [/dorsaux|grand dorsal/, "latStretch"], [/triceps/, "tricepsStretch"], [/biceps/, "bicepsWall"],
   [/epaules|deltoides/, "crossArm"], [/trapezes|nuque/, "neckTilt"], [/avant bras|poignets/, "forearm"],
   [/quadriceps/, "quadStretch"], [/ischio|chaine posterieure/, "hamstringChair"], [/fessiers/, "figureFour"],
   [/hanches?|psoas/, "psoas"], [/adducteurs/, "frog"], [/mollets/, "calfStraight"], [/abdominaux/, "cobra"], [/obliques/, "sideBend"],
 ];
-function stretches(notes) {
-  const text = normalize(notes);
-  return MUSCLES.map(([muscle, id]) => [text.search(muscle), id])
+const WARM_UP = /^(warm up|echauffement|reveil articulaire|respiration et)/;
+const MOVES = [
+  [/montees de genoux/, "highKnees"], [/jumping jacks/, "jumpingJack"], [/talons fesses/, "buttKicks"], [/pas chasses/, "shuffle"],
+  [/cercles de bras/, "armCircles"], [/(rotations?|montees|cercles) d epaules|hanches et (d )?epaules/, "shoulderRolls"],
+  [/poignets/, "wristCircles"], [/(?<!aux )chevilles/, "ankleCircles"], [/(?<!flexion )(de |mobilite )?hanches/, "hipRotations"],
+  [/rotations du buste/, "trunkTurn"], [/halos? kettlebell/, "halo"], [/scapular push ups/, "scapularPushup"],
+  [/pompes mains posees sur le banc/, "inclinePushup"], [/good mornings/, "goodMorning"], [/swings/, "kbSwing"],
+  [/squats au poids du corps/, "airSquat"], [/fentes dynamiques/, "reverseLunge"], [/fentes marchees/, "walkingLunge"],
+  [/developpes? couches?/, "benchPress"], [/rowings?/, "oneArmRow"], [/goblet squat/, "gobletSquat"], [/developpe epaules/, "shoulderPress"],
+  [/rotations externes a l elastique/, "externalRotation"], [/band pull aparts?/, "bandPullApart"], [/dislocations/, "dislocate"],
+  [/tractions scapulaires/, "scapularPullup"], [/marche laterale elastique/, "bandWalk"], [/ponts fessiers/, "gluteBridge"],
+  [/balances pendulaires/, "pendulum"], [/marche sur la pointe des pieds/, "toeWalk"], [/puis sur les talons/, "heelWalk"], [/chat vache/, "catCow"],
+];
+/* Gestes cités dans un texte, dans l'ordre où ils y apparaissent */
+const mentioned = (list, text) =>
+  list.map(([words, id]) => [text.search(words), id])
     .filter(([at]) => at >= 0).sort((a, b) => a[0] - b[0]).map(([, id]) => GESTES[id]);
-}
 
 /* « Superset : écarté + pull-over » : un geste par exercice de l'enchaînement,
    à condition de tous les connaître. */
 export function findGestes(name, notes = "") {
   const one = findGeste(name);
   if (one) return [one];
-  if (ETIREMENT.test(normalize(name))) return stretches(notes);
+  if (ETIREMENT.test(normalize(name))) return mentioned(MUSCLES, normalize(notes));
+  if (WARM_UP.test(normalize(name))) return mentioned(MOVES, plain(notes).replace(/[()]+/g, " ").replace(/ +/g, " "));
   const group = GROUPES[normalize(name)];
   if (group) return group.map((id) => GESTES[id]);
   const all = String(name).replace(/^\s*(finisher )?superset[^:]*:/i, "").split("+").map(findGeste);

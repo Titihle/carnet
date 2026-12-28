@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState, useEffect, useRef, useMemo } from "react";
 import {
-  ArrowLeft, Check, ChevronDown, ClipboardPaste, Clock, Copy, Download, Dumbbell,
+  ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardPaste, Clock, Copy, Download, Dumbbell,
   ExternalLink, Flag, History, Loader2, MessageSquare, Minus, PersonStanding, Play, Plus,
   Settings, ShieldCheck, SkipForward, Sparkles, Trash2, TriangleAlert, TrendingUp, Upload, X,
 } from "lucide-react";
@@ -315,7 +315,7 @@ function GesteLink({ name, notes }) {
       </button>
       {open && (
         <Sheet onClose={() => setOpen(false)}>
-          {gestes.length > 1 && (
+          {gestes.length > 1 && gestes.length < 5 && (
             <div className="mb-3 flex flex-wrap gap-2">
               {gestes.map((g, i) => (
                 <button key={g.title} onClick={() => setShown(i)} aria-pressed={i === shown}
@@ -323,6 +323,17 @@ function GesteLink({ name, notes }) {
                   {g.title}
                 </button>
               ))}
+            </div>
+          )}
+          {gestes.length >= 5 && (
+            <div className="mb-3 flex items-center gap-2">
+              <button onClick={() => setShown((shown || gestes.length) - 1)} aria-label="Geste précédent" className="rounded-lg bg-stone-100 p-3 text-stone-700">
+                <ChevronLeft size={20} />
+              </button>
+              <p className="font-num flex-1 text-center text-sm font-semibold text-stone-700">Geste {shown + 1} sur {gestes.length}</p>
+              <button onClick={() => setShown((shown + 1) % gestes.length)} aria-label="Geste suivant" className="rounded-lg bg-stone-900 p-3 text-white">
+                <ChevronRight size={20} />
+              </button>
             </div>
           )}
           <Suspense fallback={<p className="py-24 text-center text-sm text-stone-500">Chargement du geste…</p>}>

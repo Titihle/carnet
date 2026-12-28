@@ -1,5 +1,7 @@
 /* Carnet fictif, affiché uniquement dans l'aperçu (npm run build:apercu). */
+import { ECHAUFFEMENT } from "./gestes-echauffement.js";
 import { ETIREMENTS } from "./gestes-etirements.js";
+import { MACHINES } from "./gestes-machines.js";
 import { MAISON } from "./gestes-maison.js";
 import { TENNIS } from "./gestes-tennis.js";
 const DAY = 86400000;
@@ -84,6 +86,14 @@ const sessions = [
       ...Object.values(ETIREMENTS).map((g, i) => ex(i + 3, g.title, "", 2, "", "")),
     ],
   },
+  {
+    name: "Échauffements",
+    exercises: [
+      ex(1, "Warm-up", "", 1, "", "", "Cardio sur place (montées de genoux, jumping jacks, talons-fesses), rotations d'épaules, cercles de bras, rotations de poignets, 2 × 10 pompes mains posées sur le banc."),
+      ...Object.values(ECHAUFFEMENT).map((g, i) => ex(i + 2, g.title, "", 2, "", "")),
+    ],
+  },
+  { name: "Machines du dos", exercises: Object.values(MACHINES).map((g, i) => ex(i + 1, g.title, "", 2, "", "")) },
   {
     name: "Exemple #1 : tirage",
     exercises: [

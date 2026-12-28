@@ -38,6 +38,16 @@ describe("gestes animés", () => {
       .toEqual(["hamstringChair", "psoas", "crossArm", "forearm"].map((id) => GESTES[id]));
     expect(findGestes("Échauffement", "Pectoraux")).toEqual([]);
   });
+  it("montre les mouvements d'échauffement cités, parenthèses comprises", () => {
+    const ids = (name, notes) => findGestes(name, notes).map((g) => Object.keys(GESTES).find((id) => GESTES[id] === g));
+    expect(ids("Warm-up", "Cardio sur place (montées de genoux, jumping jacks), rotations d'épaules et de poignets, 2 × 10 « scapular push-ups »."))
+      .toEqual(["highKnees", "jumpingJack", "shoulderRolls", "wristCircles", "scapularPushup"]);
+    expect(ids("Warm-up", "Cercles de hanches, 2 × 10 « good mornings » (flexion de hanches dos plat), halos kettlebell."))
+      .toEqual(["hipRotations", "goodMorning", "halo"]);
+    // Debout, un haltère ne remplace pas l'élastique ; « aux chevilles » situe l'élastique
+    expect(ids("Échauffement + activation fessiers", "Rotations externes avec haltère, marche latérale élastique aux chevilles")).toEqual(["bandWalk"]);
+    expect(findGeste("Haussements d'épaules (shrugs) haltères ou barre — EXERCICE COMPLÉMENTAIRE")).toBe(GESTES.shrug);
+  });
   it("n'attribue une source qu'à des gestes qui existent", () => {
     expect(Object.keys(SOURCES).filter((id) => !GESTES[id])).toEqual([]);
   });

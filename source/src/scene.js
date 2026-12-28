@@ -13,7 +13,7 @@ const UP = new Vector3(0, 1, 0);
 const vec = (p) => new Vector3(...p);
 const add3 = (a, b) => vec(a).add(vec(b));
 /* Point suivi par une flèche : « pelvis », « hand0 », « knee1 »… */
-const LIMBS = { hand: ["arms", "end"], elbow: ["arms", "mid"], foot: ["legs", "end"], knee: ["legs", "mid"] };
+const LIMBS = { hand: ["arms", "end"], elbow: ["arms", "mid"], foot: ["legs", "end"], knee: ["legs", "mid"], shoulder: ["arms", "from"], toe: ["legs", "toe"] };
 const point = (s, name) => {
   if (s[name]) return s[name];
   const [limbs, part] = LIMBS[name.slice(0, -1)];

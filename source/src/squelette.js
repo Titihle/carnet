@@ -32,7 +32,8 @@ function limb(from, to, a, b, pole) {
 export function skeleton(p) {
   const back = unit(p.back);
   const neck = add(p.pelvis, back, L.torso);
-  const girdle = add(neck, back, p.shrug ?? 0); // épaules haussées
+  // Épaules haussées, ou décalées par le mouvement des omoplates
+  const girdle = add(add(neck, back, p.shrug ?? 0), p.girdle ?? [0, 0, 0]);
   const at = (center, axis, half, i) => add(center, unit(axis), i ? -half : half);
   return {
     pelvis: p.pelvis,
@@ -41,6 +42,7 @@ export function skeleton(p) {
     bend: add(add(p.pelvis, back, L.torso / 2), p.arch ?? [0, 0, 0], 2),
     head: add(neck, unit(p.headUp ?? back), L.head),
     look: unit(p.look),
+    tip: p.tip, tip2: p.tip2, // points suivis par une flèche, hors du corps
     arms: p.hands.map((h, i) => limb(at(girdle, p.shoulders, SHOULDER, i), h, L.upperArm, L.forearm, p.elbows[i])),
     legs: p.feet.map((f, i) => {
       const leg = limb(at(p.pelvis, p.hips, HIP, i), f, L.thigh, L.shin, p.knees[i]);
