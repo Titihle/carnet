@@ -1,4 +1,6 @@
 /* Carnet fictif, affiché uniquement dans l'aperçu (npm run build:apercu). */
+import { MAISON } from "./gestes-maison.js";
+import { TENNIS } from "./gestes-tennis.js";
 const DAY = 86400000;
 const ex = (id, name, reps, sets, rest, load, notes = "") => ({ id, name, reps, sets, rest, load, notes, video: null });
 
@@ -71,6 +73,8 @@ const sessions = [
       ex(34, "Rotation en fente + livre ouvert", "", 2, "", ""),
     ],
   },
+  { name: "Exos maison, tous les gestes", exercises: Object.values(MAISON).map((g, i) => ex(i + 1, g.title, "", 2, "", "")) },
+  { name: "Tennis new, tous les gestes", exercises: Object.values(TENNIS).map((g, i) => ex(i + 1, g.title, "", 2, "", "")) },
   {
     name: "Exemple #1 : tirage",
     exercises: [
@@ -103,10 +107,10 @@ export const DEMO = __APERCU__
   ? {
       programs: [{ id: "demo", name: "Programme d'exemple", objectif: "", note: "", sessions, importedAt: 0 }],
       logs: [
-        log(4, 2, sessions[3], 20, "Bonnes sensations"),
-        log(3, 5, sessions[4], 24, ""),
-        log(2, 9, sessions[3], 18, ""),
-        log(1, 12, sessions[4], 20, "Reprise"),
+        log(4, 2, sessions.at(-2), 20, "Bonnes sensations"),
+        log(3, 5, sessions.at(-1), 24, ""),
+        log(2, 9, sessions.at(-2), 18, ""),
+        log(1, 12, sessions.at(-1), 20, "Reprise"),
       ],
     }
   : null;

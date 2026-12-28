@@ -1,10 +1,12 @@
 /* Catalogue des gestes animés et déroulé de leurs étapes. */
+import { MAISON } from "./gestes-maison.js";
 import { MOBILITE } from "./gestes-mobilite.js";
 import { RENFORCEMENT } from "./gestes-renfo.js";
+import { TENNIS } from "./gestes-tennis.js";
 import { SOURCES } from "./sources.js";
 
 export { skeleton } from "./squelette.js";
-export const GESTES = { ...RENFORCEMENT, ...MOBILITE };
+export const GESTES = { ...RENFORCEMENT, ...MOBILITE, ...MAISON, ...TENNIS };
 for (const [id, g] of Object.entries(GESTES)) g.source = SOURCES[id];
 
 /* ---------- Déroulé ---------- */
@@ -15,10 +17,11 @@ export const duration = (g) => g.steps.reduce((n, s) => n + s.move + s.hold, 0);
 
 /* Position au cours de l'étape `i`, `k` allant de 0 (départ) à 1 (arrivée). On
    interpole les réglages, puis `build` en tire la position : un membre tendu le
-   reste donc aussi pendant le mouvement. */
+   reste donc aussi pendant le mouvement. `from` : départ différent de la fin de
+   l'étape précédente, pour un geste qui se déplace. */
 export function stepPose(g, i, k) {
-  const from = g.steps.at(i - 1).at;
-  return g.build(...g.steps[i].at.map((v, j) => mix(from[j], v, ease(k))));
+  const from = g.steps[i].from ?? g.steps.at(i - 1).at;
+  return g.build(...g.steps[i].at.map((v, j) => mix(from[j], v, g.linear ? k : ease(k))));
 }
 
 export function frame(g, ms) {
@@ -35,19 +38,35 @@ export function frame(g, ms) {
    exacte est acceptée : mieux vaut aucun geste que celui d'une variante. */
 const normalize = (name) =>
   String(name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/\([^)]*\)/g, " ").replace(/^\s*(db|bb|kb|barbell|dumbbell)\s+/, "")
+    .replace(/\([^)]*\)/g, " ").replace(/^\s*(db|kb|dumbbell)\s+/, "")
     .replace(/[^a-z0-9]+/g, " ").trim();
 
 export function findGeste(name) {
   const n = normalize(name);
-  return Object.values(GESTES).find((g) => g.names.includes(n)) ?? null;
+  return Object.values(GESTES).find((g) => g.names.includes(n) || normalize(g.title) === n) ?? null;
 }
 
-/* « Rotation en fente + livre ouvert » : un geste par exercice de l'enchaînement,
+/* Lignes de programme qui regroupent plusieurs gestes sans les nommer un par un */
+const GROUPES = {
+  "finisher push up mechanical drop set": ["declinePushup", "pushup", "inclinePushup"],
+  "finisher squat burnout": ["gobletSquat", "airSquat"],
+  "finisher dumbbell curl 21s": ["curl21"],
+  "squat lourd": ["backSquat", "gobletSquat"],
+  "hip thrust ou trap bar deadlift": ["hipThrust", "trapBarDeadlift"],
+  "contraste a squat lourd sauts verticaux": ["backSquat", "verticalJump"],
+  "contraste b traction lestee lancer poitrine": ["pullUp", "chestThrow"],
+  "accelerations 10 15 m avec split step": ["splitStep", "sprint"],
+  "tests chiffres": ["verticalJump", "broadJump", "rotationalThrow"],
+  "circuit explosif court": ["boxJump", "rotationalThrow", "sprint"],
+};
+
+/* « Superset : écarté + pull-over » : un geste par exercice de l'enchaînement,
    à condition de tous les connaître. */
 export function findGestes(name) {
   const one = findGeste(name);
   if (one) return [one];
-  const all = String(name).split("+").map(findGeste);
+  const group = GROUPES[normalize(name)];
+  if (group) return group.map((id) => GESTES[id]);
+  const all = String(name).replace(/^\s*(finisher )?superset[^:]*:/i, "").split("+").map(findGeste);
   return all.every(Boolean) ? all : [];
 }

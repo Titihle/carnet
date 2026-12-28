@@ -25,6 +25,10 @@ describe("gestes animés", () => {
     expect(findGestes("Rotation en fente + livre ouvert")).toEqual([GESTES.halfKneelTurn, GESTES.openBook]);
     expect(findGestes("90/90 + squat cosaque")).toEqual([GESTES.ninety, GESTES.cossackSquat]);
     expect(findGestes("Bird Dog")).toEqual([GESTES.birdDog]);
+    expect(findGestes("Superset: Dumbbell Fly + Dumbbell Pullover")).toEqual([GESTES.fly, GESTES.pullover]);
+    expect(findGestes("Superset force de maintien : goblet squat + tirage haltère")).toEqual([GESTES.gobletSquat, GESTES.oneArmRow]);
+    expect(findGestes("Finisher: Squat Burnout")).toEqual([GESTES.gobletSquat, GESTES.airSquat]);
+    expect(findGestes("Circuit explosif court")).toEqual([GESTES.boxJump, GESTES.rotationalThrow, GESTES.sprint]);
     expect(findGestes("Échauffement + kip swings")).toEqual([]);
   });
   it("n'attribue une source qu'à des gestes qui existent", () => {
@@ -44,7 +48,7 @@ describe("gestes animés", () => {
     expect(findGeste("Glute Bridge (option : lesté sur hanches)")).toBe(GESTES.gluteBridge);
     expect(findGeste("Chat-vache (cat-cow)")).toBe(GESTES.catCow);
     expect(findGeste("Pallof press à l'élastique")).toBe(GESTES.pallofPress);
-    for (const n of ["Pallof press avec pas latéraux", "Pont fessier une jambe", "Planche Ventrale lestée", "DB Single Leg RDL", "Dead bug avec élastique", "Échauffement + kip swings", "90/90 + squat cosaque", "Rotation en fente + livre ouvert", ""])
+    for (const n of ["Barbell Bench Press", "Pallof press avec pas latéraux", "Pont fessier une jambe", "Planche Ventrale lestée", "Dead bug avec élastique", "Échauffement + kip swings", "90/90 + squat cosaque", "Rotation en fente + livre ouvert", ""])
       expect(findGeste(n)).toBeNull();
   });
 });

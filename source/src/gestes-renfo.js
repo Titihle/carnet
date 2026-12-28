@@ -252,7 +252,7 @@ export const RENFORCEMENT = {
   },
   backSquat: {
     title: "Back squat (barre sur le dos)",
-    names: ["back squat"],
+    names: ["back squat", "bb back squat", "barbell back squat"],
     build: backSquat, view: [1, 0.2, 0.9], trace: ["pelvis"], prop: "barbell",
     steps: [
       { at: [[0, 61.5], 4], move: 1300, hold: 500, text: "Debout, barre posée sur le haut du dos, pieds largeur d'épaules." },

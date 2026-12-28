@@ -2,7 +2,7 @@
 import {
   Box3, BoxGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
   Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, QuadraticBezierCurve3,
-  Scene, SphereGeometry, TubeGeometry, Vector3, WebGLRenderer,
+  Scene, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { duration, frame, skeleton, stepPose } from "./gestes.js";
@@ -11,6 +11,7 @@ const WOOD = "#d9b088", JOINT = "#b98a5e", SHIRT = "#1d4ed8", SHORTS = "#292524"
 const BAND_ANCHOR = -62; // attache de l'élastique, à gauche
 const UP = new Vector3(0, 1, 0);
 const vec = (p) => new Vector3(...p);
+const add3 = (a, b) => vec(a).add(vec(b));
 /* Point suivi par une flèche : « pelvis », « hand0 », « knee1 »… */
 const LIMBS = { hand: ["arms", "end"], elbow: ["arms", "mid"], foot: ["legs", "end"], knee: ["legs", "mid"] };
 const point = (s, name) => {
@@ -131,20 +132,39 @@ function props(kind, group, first) {
   return (s) => pair.forEach((g, i) => g.position.set(...s.arms[i].end));
 }
 
-/* Objets décrits par la position elle-même : mur, siège, bâton, sangle, rouleau */
-const GEAR = { wall: "#d6d3d1", wood: "#a8794f", metal: METAL, band: "#dc2626" };
+/* Objets décrits par la position elle-même : banc, mur, bâton, sangle, haltère… */
+const GEAR = { wall: "#d6d3d1", wood: "#a8794f", metal: METAL, band: "#dc2626", ball: "#b91c1c", iron: "#292524" };
+const cylinder = (r, h) => new CylinderGeometry(r, r, h, 24);
+/* Pièces d'un objet qui suit une main : géométrie et hauteur le long de son axe */
+const PARTS = {
+  dumbbell: () => [[cylinder(1.3, 14), 0], [cylinder(5.5, 4.5), 6], [cylinder(5.5, 4.5), -6]],
+  // La poignée est dans la main, la boule à 12 dans le sens de l'axe
+  kettlebell: () => [[new SphereGeometry(8, 24, 18), 12], [new TorusGeometry(4.6, 1.4, 10, 24), 3.4]],
+  disc: () => [[cylinder(13, 5), 0]],
+  ball: () => [[new SphereGeometry(8, 24, 18), 0]],
+};
 function gear(first, group) {
   const items = (first.gear ?? []).map((o) => {
-    const material = new MeshStandardMaterial({ color: GEAR[o.color], roughness: 0.8 });
+    const color = o.color ?? { ball: "ball", kettlebell: "iron" }[o.kind] ?? "metal";
+    const material = new MeshStandardMaterial({ color: GEAR[color], roughness: 0.7 });
     // Le mur reste transparent, pour ne jamais cacher le corps
-    if (o.color === "wall") Object.assign(material, { transparent: true, opacity: 0.55, depthWrite: false });
-    const m = new Mesh(o.kind === "box" ? new BoxGeometry(...o.size) : new CylinderGeometry(o.radius, o.radius, 1, 18), material);
-    m.castShadow = o.color !== "wall";
-    if (o.kind === "box") m.position.set(...o.at);
-    group.add(m);
-    return m;
+    if (color === "wall") Object.assign(material, { transparent: true, opacity: 0.55, depthWrite: false });
+    const item = new Group();
+    const parts = PARTS[o.kind]?.() ?? [[o.kind === "box" ? new BoxGeometry(...o.size) : cylinder(o.radius, 1), 0]];
+    for (const [geometry, y] of parts) {
+      const m = new Mesh(geometry, material);
+      m.position.y = y;
+      m.castShadow = color !== "wall";
+      item.add(m);
+    }
+    group.add(item);
+    return item;
   });
-  return (now) => now.gear?.forEach((o, i) => { if (o.kind === "rod") stretch(items[i], vec(o.from), vec(o.to)); });
+  return (now) => now.gear?.forEach((o, i) => {
+    if (o.kind === "rod") return stretch(items[i], vec(o.from), vec(o.to));
+    items[i].position.set(...o.at);
+    if (o.axis) items[i].quaternion.setFromUnitVectors(UP, vec(o.axis).normalize());
+  });
 }
 
 /* Flèches le long du trajet des extrémités, pour chaque étape */
@@ -156,7 +176,7 @@ function arrows(g, group) {
     for (const name of g.trace) {
       const pts = path.map((s) => vec(point(s, name)));
       const curve = new CatmullRomCurve3(pts);
-      if (curve.getLength() < 10) continue;
+      if (curve.getLength() < (g.small ?? 10)) continue;
       set.add(new Mesh(new TubeGeometry(curve, 40, 0.8, 8), material));
       const tip = new Mesh(new ConeGeometry(3, 7, 16), material);
       const dir = curve.getTangent(1);
@@ -173,7 +193,12 @@ function arrows(g, group) {
 function extent(g) {
   const points = [];
   for (let ms = 0; ms < duration(g); ms += 100) {
-    const s = skeleton(frame(g, ms).pose);
+    const { pose } = frame(g, ms), s = skeleton(pose);
+    for (const o of pose.gear ?? []) {
+      if (PARTS[o.kind]) points.push(add3(o.at, o.kind === "kettlebell" ? o.axis.map((v) => v * 10) : [0, 0, 0]));
+      if (o.kind === "box" && o.color !== "wall")
+        for (const k of [1, -1]) for (const j of [1, -1]) points.push(add3(o.at, [(k * o.size[0]) / 2 - k * 8, -o.size[1] / 2, (j * o.size[2]) / 2 - j * 8]));
+    }
     for (const p of [s.head, s.pelvis, ...s.arms.map((l) => l.end), ...s.legs.flatMap((l) => [l.mid, l.toe])]) points.push(vec(p));
   }
   if (g.prop === "band") points.push(new Vector3(BAND_ANCHOR, 85, 5));
