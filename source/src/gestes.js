@@ -1,6 +1,7 @@
 /* Catalogue des gestes animés et déroulé de leurs étapes. */
 import { ECHAUFFEMENT } from "./gestes-echauffement.js";
 import { ETIREMENTS } from "./gestes-etirements.js";
+import { FORCE } from "./gestes-force.js";
 import { MACHINES } from "./gestes-machines.js";
 import { MAISON } from "./gestes-maison.js";
 import { MOBILITE } from "./gestes-mobilite.js";
@@ -9,7 +10,7 @@ import { TENNIS } from "./gestes-tennis.js";
 import { SOURCES } from "./sources.js";
 
 export { skeleton } from "./squelette.js";
-export const GESTES = { ...RENFORCEMENT, ...MOBILITE, ...MAISON, ...TENNIS, ...ETIREMENTS, ...ECHAUFFEMENT, ...MACHINES };
+export const GESTES = { ...RENFORCEMENT, ...MOBILITE, ...MAISON, ...TENNIS, ...ETIREMENTS, ...ECHAUFFEMENT, ...MACHINES, ...FORCE };
 for (const [id, g] of Object.entries(GESTES)) g.source = SOURCES[id];
 
 /* ---------- Déroulé ---------- */

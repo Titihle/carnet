@@ -9,7 +9,7 @@ const mirrorX = ([x, y, z]) => [[x, y, z], [-x, y, z]];
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const ball = (at) => ({ kind: "ball", at });
 /* Buste face au spectateur, tourné de `deg` vers la droite de l'écran */
-const turned = (deg) => ({ look: [Math.sin(rad(deg)), 0, Math.cos(rad(deg))], shoulders: [Math.cos(rad(deg)), 0, -Math.sin(rad(deg))] });
+export const turned = (deg) => ({ look: [Math.sin(rad(deg)), 0, Math.cos(rad(deg))], shoulders: [Math.cos(rad(deg)), 0, -Math.sin(rad(deg))] });
 const wall = (x) => box([x, 60, 0], [4, 120, 80], "wall");
 
 /* ---------- Force ---------- */
@@ -42,7 +42,7 @@ const lateralStepUp = (k) => {
 };
 /* Tractions, de profil : hauteur des épaules sous la barre, écart des mains */
 const BAR = 150;
-const pull = (half, elbow) => (drop, behind, lean) => {
+export const pull = (half, elbow) => (drop, behind, lean) => {
   const neck = [-behind, BAR - drop, 0], back = tilt(lean), pelvis = add(neck, back, -L.torso);
   return {
     pelvis, back, headUp: tilt(-4), look: [1, 0.25, 0], shoulders: PROFILE, hips: PROFILE,
@@ -112,7 +112,7 @@ const calfRaise = (lift) => {
   };
 };
 /* Rotation du haut d'un côté vers le bas de l'autre, bras tendus */
-const woodChop = (hand, turn, height) => {
+export const woodChop = (hand, turn, height) => {
   const t = turned(turn), pelvis = [turn * 0.05, height, -2], hands = [add(hand, t.shoulders, 2.5), add(hand, t.shoulders, -2.5)];
   return {
     pelvis, back: unit([turn * 0.0015, 1, 0.16]), ...t, hips: turned(turn * 0.6).shoulders, hands, elbows: both(DOWN),
@@ -148,7 +148,7 @@ const chestThrow = (hip, torso, hold, fly) => throwForward(hip, torso, hold, [-0
 
 /* ---------- Sauts et déplacements ---------- */
 /* De profil : place, hauteur du bassin au-dessus des chevilles, buste, bras, hauteur des pieds, pointes */
-const jump = (gear) => (x, stand, torso, arms, air, point) => {
+export const jump = (gear) => (x, stand, torso, arms, air, point) => {
   const pelvis = [x - (57.5 - stand) * 0.5, 5 + air + stand, 0], neck = add(pelvis, tilt(torso), L.torso);
   return {
     pelvis, back: tilt(torso), headUp: tilt(torso * 0.5), look: RIGHT, shoulders: PROFILE, hips: PROFILE,
@@ -187,7 +187,7 @@ const jumpLunge = (side) => {
   };
 };
 /* Course sur place : phase de 0 à 2, un pas par unité */
-const sprint = (phase) => {
+export const sprint = (phase) => {
   const pelvis = [0, 62 + 2 * Math.sin(phase * 2 * Math.PI), 0], back = tilt(16), neck = add(pelvis, back, L.torso);
   const leg = (p, z) => {
     const a = p * Math.PI, thigh = 22 + 48 * Math.cos(a), bend = 62 + 62 * Math.sin(a - 0.5); // le genou plie quand la jambe revient
@@ -258,7 +258,7 @@ export const TENNIS = {
   },
   sidePlankReach: {
     title: "Planche latérale, bras passé dessous",
-    names: ["gainage lateral avec passage de bras", "side plank reach through"],
+    names: ["side plank avec rotation", "gainage lateral avec passage de bras", "side plank reach through"],
     build: sidePlankReach, view: [0.15, 0.35, 1], trace: ["hand0"],
     steps: [
       { at: [0], move: 1700, hold: 500, text: "Planche latérale sur l'avant-bras, bras libre vers le plafond." },
@@ -310,7 +310,7 @@ export const TENNIS = {
   },
   woodChop: {
     title: "Wood chop (rotation en diagonale)",
-    names: ["wood chop", "wood chop a la poulie ou a l elastique"],
+    names: ["cable band chop", "wood chop", "wood chop a la poulie ou a l elastique"],
     build: woodChop, view: [0.25, 0.2, 1], trace: ["hand0"],
     steps: [
       { at: [[-24, 113, 18], -42, 60], move: 1900, hold: 400, text: "Poulie ou élastique en haut, d'un côté. Bras tendus, buste tourné vers l'attache." },
@@ -320,7 +320,7 @@ export const TENNIS = {
   },
   rotationalThrow: {
     title: "Lancer rotationnel de médecine-ball",
-    names: ["lancer de medecine ball rotationnel", "rotational med ball throw", "lancer rotationnel", "lancers rotationnels"],
+    names: ["mb rotational throws", "lancer de medecine ball rotationnel", "rotational med ball throw", "lancer rotationnel", "lancers rotationnels"],
     build: rotationalThrow, view: [0.1, 0.25, 1], trace: ["hand1"],
     steps: [
       { at: [-48, 24, 0], move: 1500, hold: 300, text: "De profil au mur, tourne le buste et charge la jambe arrière." },
@@ -344,7 +344,7 @@ export const TENNIS = {
   },
   chestThrow: {
     title: "Lancer poitrine contre un mur",
-    names: ["lancer poitrine", "chest pass"],
+    names: ["mb chest pass", "lancer poitrine", "chest pass"],
     build: chestThrow, view: [0.15, 0.2, 1], trace: ["hand0"],
     steps: [
       { at: [[-3, 59], 2, [13, 86], 0], move: 1000, hold: 300, text: "Face au mur, balle contre la poitrine, genoux souples." },
@@ -380,7 +380,7 @@ export const TENNIS = {
   },
   broadJump: {
     title: "Saut en longueur sans élan",
-    names: ["saut en longueur sans elan", "broad jump", "standing long jump"],
+    names: ["broad jumps", "saut en longueur sans elan", "broad jump", "standing long jump"],
     build: jump(), view: [0.2, 0.2, 1], trace: ["pelvis"],
     steps: [
       { from: [0, 57, 2, 172, 0, 0], at: [0, 36, 45, 235, 0, 0], move: 900, hold: 200, text: "Pieds derrière la ligne, hanches en arrière, bras derrière." },
@@ -401,7 +401,7 @@ export const TENNIS = {
   },
   jumpLunge: {
     title: "Fentes sautées alternées",
-    names: ["fentes sautees alternees", "fentes sautees", "jumping split lunge", "jumping lunges"],
+    names: ["jump lunges", "fentes sautees alternees", "fentes sautees", "jumping split lunge", "jumping lunges"],
     build: jumpLunge, view: [0.4, 0.2, 1], trace: ["pelvis"],
     steps: [
       { at: [1], move: 750, hold: 350, text: "En fente, saute et change de jambe en l'air." },

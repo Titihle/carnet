@@ -23,11 +23,11 @@ export const bench = (x, z, lengthX, lengthZ) => {
 
 /* ---------- Allongé sur le banc, tête à gauche ---------- */
 const NECK = [-31, 40.5, 0];
-const onBench = {
+export const onBench = {
   pelvis: [5, 39, 0], back: sub(NECK, [5, 39, 0]), headUp: [-1, 0, 0], look: UP, shoulders: PROFILE, hips: PROFILE,
   feet: pair([31, 5], 13), knees: [[0.3, 1, 0.3], [0.3, 1, -0.3]], toes: both([1, -0.1, 0]),
 };
-const flatBench = bench(-20, 0, 74, 21);
+export const flatBench = bench(-20, 0, 74, 21);
 const pressing = (hands, elbows, axis) => ({
   ...onBench, hands, elbows, gear: [...flatBench, ...hands.map((h) => dumbbell(h, axis))],
 });
@@ -117,7 +117,7 @@ const deadStopRow = (hand) => ({
   gear: [...bench(-50, -14, 24, 60), kettlebell(hand)],
 });
 /* Buste penché, tête à droite : bassin, inclinaison, mains */
-const hinged = (hip, torso, hands, elbows, gear) => ({
+export const hinged = (hip, torso, hands, elbows, gear) => ({
   pelvis: [...hip, 0], back: tilt(torso), headUp: tilt(torso - 4), look: tilt(torso + 80), shoulders: PROFILE, hips: PROFILE,
   hands, elbows, feet: pair([0, 5], 10), knees: both(RIGHT), toes: both([1, -0.1, 0]), gear,
 });
@@ -620,7 +620,7 @@ export const MAISON = {
   },
   shoulderPress: {
     title: "Développé épaules assis",
-    names: ["seated dumbbell shoulder press"],
+    names: ["overhead press", "seated dumbbell shoulder press"],
     build: shoulderPress, view: [0.35, 0.15, 1], trace: ["hand0", "hand1"],
     steps: [
       { at: [[31, 91, 5]], move: 1800, hold: 400, text: "Assis, dos droit, haltères à hauteur d'oreilles, paumes vers l'avant." },
@@ -742,7 +742,7 @@ export const MAISON = {
   },
   kbSwing: {
     title: "Swing à la kettlebell",
-    names: ["kettlebell swing", "kettlebell swings"],
+    names: ["swings", "kettlebell swing", "kettlebell swings"],
     build: swing, view: [0.45, 0.15, 1], trace: ["hand0", "pelvis"],
     steps: [
       { at: [[-17, 53], 66, 236], move: 800, hold: 100, text: "Recule les hanches, dos plat : la kettlebell passe entre les jambes." },

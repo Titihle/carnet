@@ -46,6 +46,8 @@ describe("gestes animés", () => {
       .toEqual(["hipRotations", "goodMorning", "halo"]);
     // Debout, un haltère ne remplace pas l'élastique ; « aux chevilles » situe l'élastique
     expect(ids("Échauffement + activation fessiers", "Rotations externes avec haltère, marche latérale élastique aux chevilles")).toEqual(["bandWalk"]);
+    expect(findGeste("Barbell Bench Press")).toBe(GESTES.barbellBench);
+    expect(findGeste("DB Bench Press")).toBe(GESTES.benchPress);
     expect(findGeste("Haussements d'épaules (shrugs) haltères ou barre — EXERCICE COMPLÉMENTAIRE")).toBe(GESTES.shrug);
   });
   it("n'attribue une source qu'à des gestes qui existent", () => {
@@ -65,7 +67,7 @@ describe("gestes animés", () => {
     expect(findGeste("Glute Bridge (option : lesté sur hanches)")).toBe(GESTES.gluteBridge);
     expect(findGeste("Chat-vache (cat-cow)")).toBe(GESTES.catCow);
     expect(findGeste("Pallof press à l'élastique")).toBe(GESTES.pallofPress);
-    for (const n of ["Barbell Bench Press", "Pallof press avec pas latéraux", "Pont fessier une jambe", "Planche Ventrale lestée", "Dead bug avec élastique", "Échauffement + kip swings", "90/90 + squat cosaque", "Rotation en fente + livre ouvert", ""])
+    for (const n of ["Pallof press avec pas latéraux", "Pont fessier une jambe", "Dead bug avec élastique", "Échauffement + kip swings", "90/90 + squat cosaque", "Rotation en fente + livre ouvert", ""])
       expect(findGeste(n)).toBeNull();
   });
 });

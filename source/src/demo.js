@@ -1,6 +1,7 @@
 /* Carnet fictif, affiché uniquement dans l'aperçu (npm run build:apercu). */
 import { ECHAUFFEMENT } from "./gestes-echauffement.js";
 import { ETIREMENTS } from "./gestes-etirements.js";
+import { FORCE } from "./gestes-force.js";
 import { MACHINES } from "./gestes-machines.js";
 import { MAISON } from "./gestes-maison.js";
 import { TENNIS } from "./gestes-tennis.js";
@@ -16,7 +17,7 @@ const sessions = [
       ex(3, "Kip swing (balancier)", "10-12", 4, "60 s", "poids du corps"),
       ex(4, "Squat cosaque (cossack squat)", "6 par côté", 3, "60 s", "poids du corps"),
       ex(5, "Livre ouvert (open book)", "8 par côté", 2, "30 s", ""),
-      ex(6, "Turkish Get-Up (KB léger)", "3 par côté", 2, "60 s", ""),
+      ex(6, "Vélo ou footing très léger", "10 min", 1, "", ""),
     ],
   },
   {
@@ -93,6 +94,7 @@ const sessions = [
       ...Object.values(ECHAUFFEMENT).map((g, i) => ex(i + 2, g.title, "", 2, "", "")),
     ],
   },
+  { name: "Tennis, force et puissance", exercises: Object.values(FORCE).map((g, i) => ex(i + 1, g.title, "", 2, "", "")) },
   { name: "Machines du dos", exercises: Object.values(MACHINES).map((g, i) => ex(i + 1, g.title, "", 2, "", "")) },
   {
     name: "Exemple #1 : tirage",

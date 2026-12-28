@@ -125,7 +125,7 @@ const pendulum = (phase) => {
   };
 };
 /* Marche sur place, hauteur des talons et direction des pieds imposées */
-const walk = (ankle, toe) => (phase) => {
+export const walk = (ankle, toe) => (phase) => {
   const foot = (p) => { const [s, c] = turn(p); return [11 * c, ankle + 5 * Math.max(0, s)]; };
   const [a, b] = [foot(phase), foot(phase + 0.5)], z = (f, side) => [...f, side * HIP];
   return {

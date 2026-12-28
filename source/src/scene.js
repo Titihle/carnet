@@ -133,7 +133,7 @@ function props(kind, group, first) {
 }
 
 /* Objets décrits par la position elle-même : banc, mur, bâton, sangle, haltère… */
-const GEAR = { wall: "#d6d3d1", wood: "#a8794f", metal: METAL, band: "#dc2626", ball: "#b91c1c", iron: "#292524", skin: WOOD };
+const GEAR = { wall: "#d6d3d1", wood: "#a8794f", metal: METAL, band: "#dc2626", ball: "#b91c1c", iron: "#292524", skin: WOOD, swiss: "#6b8fb5" };
 const cylinder = (r, h) => new CylinderGeometry(r, r, h, 24);
 /* Pièces d'un objet qui suit une main : géométrie et hauteur le long de son axe */
 const PARTS = {
@@ -141,11 +141,12 @@ const PARTS = {
   // La poignée est dans la main, la boule à 12 dans le sens de l'axe
   kettlebell: () => [[new SphereGeometry(8, 24, 18), 12], [new TorusGeometry(4.6, 1.4, 10, 24), 3.4]],
   disc: () => [[cylinder(13, 5), 0]],
+  swiss: () => [[new SphereGeometry(20, 32, 24), 0]],
   ball: () => [[new SphereGeometry(8, 24, 18), 0]],
 };
 function gear(first, group) {
   const items = (first.gear ?? []).map((o) => {
-    const color = o.color ?? { ball: "ball", kettlebell: "iron" }[o.kind] ?? "metal";
+    const color = o.color ?? { ball: "ball", kettlebell: "iron", swiss: "swiss" }[o.kind] ?? "metal";
     const material = new MeshStandardMaterial({ color: GEAR[color], roughness: 0.7 });
     // Le mur reste transparent, pour ne jamais cacher le corps
     if (color === "wall") Object.assign(material, { transparent: true, opacity: 0.55, depthWrite: false });
@@ -196,6 +197,7 @@ function extent(g) {
     const { pose } = frame(g, ms), s = skeleton(pose);
     for (const o of pose.gear ?? []) {
       if (PARTS[o.kind]) points.push(add3(o.at, o.kind === "kettlebell" ? o.axis.map((v) => v * 10) : [0, 0, 0]));
+      if (o.kind === "rod" && o.radius > 12) points.push(vec(o.from)); // disques d'une barre
       if (o.kind === "box" && o.color !== "wall")
         for (const k of [1, -1]) for (const j of [1, -1]) points.push(add3(o.at, [(k * o.size[0]) / 2 - k * 8, -o.size[1] / 2, (j * o.size[2]) / 2 - j * 8]));
     }

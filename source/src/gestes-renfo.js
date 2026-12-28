@@ -108,7 +108,7 @@ const pallof = (press) => {
 };
 
 /* Planche sur les coudes : hauteur du bassin, les épaules et les coudes ne bougent pas */
-const plank = (height) => {
+export const plank = (height) => {
   const neck = [-14, 23.5, 0];
   const pelvis = [neck[0] + Math.sqrt(L.torso ** 2 - (neck[1] - height) ** 2), height, 0];
   const foot = [pelvis[0] + Math.sqrt(LEG ** 2 - (height - 12) ** 2), 12];
@@ -120,7 +120,7 @@ const plank = (height) => {
 };
 
 /* Planche latérale sur le coude, corps face au spectateur : hauteur du bassin */
-const sidePlank = (height) => {
+export const sidePlank = (height) => {
   const neck = [-30, 35.5, 0];
   const pelvis = [neck[0] + Math.sqrt(L.torso ** 2 - (neck[1] - height) ** 2), height, 0];
   const back = unit(sub(neck, pelvis)), up = [back[1], -back[0], 0];
